@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Heart, Droplets, Thermometer, User, Filter, AlertTriangle, CheckCircle, Activity, Clock
+  Heart, Droplets, Thermometer, User, AlertTriangle, CheckCircle, Activity, Clock
 } from 'lucide-react';
 import { api } from '../services/api';
 import { format } from 'date-fns';
@@ -9,7 +9,6 @@ import { format } from 'date-fns';
 export default function VitalsHistoryPage() {
   const [selectedPatientId, setSelectedPatientId] = useState<string>('');
 
-  // 1. Fetch patients list for selector
   const { data: patientsData } = useQuery({
     queryKey: ['patients-list-vitals'],
     queryFn: () => api.getPatients({ size: 100 }),
@@ -18,7 +17,6 @@ export default function VitalsHistoryPage() {
   const patients = patientsData?.items ?? [];
   const currentPatient = selectedPatientId || (patients.length > 0 ? patients[0].patient_id : '');
 
-  // 2. Fetch vitals for current selected patient
   const { data: vitalsData, isLoading } = useQuery({
     queryKey: ['patient-vitals-history', currentPatient],
     queryFn: () => api.getPatientVitals(currentPatient, 100),
@@ -28,7 +26,6 @@ export default function VitalsHistoryPage() {
 
   const vitals = vitalsData ?? [];
 
-  // Categorize readings (preserving 0 BPM for clinical alert tracking)
   const hrReadings = vitals.filter(v => v.heart_rate_bpm !== null);
   const spo2Readings = vitals.filter(v => v.spo2_percent !== null && v.spo2_percent > 0);
   const tempReadings = vitals.filter(v => v.temperature_c !== null && v.temperature_c > -50);
@@ -37,34 +34,37 @@ export default function VitalsHistoryPage() {
   const latestSpO2 = spo2Readings[0]?.spo2_percent;
   const latestTemp = tempReadings[0]?.temperature_c;
 
-  // Stale reading detection (> 60 minutes)
-  const latestRecordedAt = vitals[0]?.recorded_at;
-  const isStale = latestRecordedAt ? (Date.now() - new Date(latestRecordedAt).getTime()) > 60 * 60 * 1000 : false;
+  const isHrCritical = latestHR === 0 || (latestHR != null && latestHR > 100);
+  const isHrWarn = latestHR != null && latestHR > 0 && latestHR < 60;
+  const isSpO2Critical = latestSpO2 != null && latestSpO2 < 90;
+  const isSpO2Warn = latestSpO2 != null && latestSpO2 >= 90 && latestSpO2 < 95;
+  const isTempCritical = latestTemp != null && latestTemp >= 38.0;
+  const isTempWarn = latestTemp != null && ((latestTemp > 37.2 && latestTemp < 38.0) || latestTemp < 35.5);
 
   return (
     <div className="space-y-6 max-w-7xl">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-charcoal-700/60">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-clinical-border">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-100 flex items-center gap-2">
-            <Heart className="w-5 h-5 text-rose-500" />
+          <h1 className="text-xl font-bold tracking-tight text-clinical-text flex items-center gap-2">
+            <Heart className="w-5 h-5 text-clinical-muted" />
             Longitudinal Vitals Trends
           </h1>
-          <p className="text-slate-400 text-xs mt-0.5">
+          <p className="text-clinical-muted text-xs mt-0.5">
             Physiological vital sign histories with clinical reference ranges for Heart Rate, SpO₂, and Temperature
           </p>
         </div>
 
         {/* Patient Selector */}
-        <div className="flex items-center gap-2 bg-navy-900 border border-charcoal-700 rounded-lg px-3 py-1.5 self-start sm:self-auto shadow-sm">
-          <User className="w-4 h-4 text-cyan-400" />
+        <div className="flex items-center gap-2 bg-surface border border-clinical-border rounded-lg px-3 py-1.5 self-start sm:self-auto">
+          <User className="w-4 h-4 text-clinical-muted" />
           <select
-            className="bg-transparent text-xs text-slate-200 outline-none cursor-pointer font-medium"
+            className="bg-transparent text-xs text-clinical-text outline-none cursor-pointer font-medium"
             value={currentPatient}
             onChange={e => setSelectedPatientId(e.target.value)}
           >
             {patients.map(p => (
-              <option key={p.patient_id} value={p.patient_id} className="bg-navy-900 text-slate-200">
+              <option key={p.patient_id} value={p.patient_id} className="bg-surface text-clinical-text">
                 {p.patient_id} — {p.full_name}
               </option>
             ))}
@@ -72,40 +72,48 @@ export default function VitalsHistoryPage() {
         </div>
       </div>
 
-      {/* Latest Vitals Overview Cards */}
+      {/* Latest Vitals Overview Cards — Neutral flat cards; tint border only for active alert thresholds */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* Heart Rate */}
-        <div className="card border-rose-500/30 bg-rose-950/15 p-4.5 rounded-xl">
+        <div
+          className={`card p-5 ${
+            isHrCritical
+              ? 'border-[var(--status-crit-border)]'
+              : isHrWarn
+              ? 'border-[var(--status-warn-border)]'
+              : ''
+          }`}
+        >
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-rose-400 text-xs font-semibold uppercase tracking-wider">
+            <div className="flex items-center gap-2 text-clinical-muted text-xs font-semibold uppercase tracking-wider">
               <Heart className="w-4 h-4" />
               Heart Rate (MAX30102)
             </div>
-            <span className="text-[11px] font-mono text-slate-400">Normal: 60–100 bpm</span>
+            <span className="text-[11px] font-mono tabular-nums text-clinical-muted">Ref: 60–100 bpm</span>
           </div>
           <div className="mt-3 flex items-baseline gap-1.5">
-            <span className="text-3xl font-bold font-mono tracking-tight text-slate-100">
+            <span className="text-3xl font-semibold font-mono tabular-nums tracking-tight text-clinical-text">
               {latestHR != null ? latestHR.toFixed(0) : '—'}
             </span>
-            <span className="text-xs text-slate-400 font-mono">BPM</span>
+            <span className="text-xs text-clinical-muted font-mono">BPM</span>
           </div>
-          <div className="mt-2 text-xs">
+          <div className="mt-2.5 text-xs">
             {latestHR == null ? (
-              <span className="text-slate-500">No data received</span>
+              <span className="text-clinical-muted">No data received</span>
             ) : latestHR === 0 ? (
-              <span className="text-rose-400 font-bold flex items-center gap-1">
+              <span className="badge-red font-semibold">
                 <AlertTriangle className="w-3.5 h-3.5" /> Alert: 0 BPM (Probe detachment / Asystole)
               </span>
             ) : latestHR < 60 ? (
-              <span className="text-amber-400 font-medium flex items-center gap-1">
+              <span className="badge-yellow">
                 <AlertTriangle className="w-3.5 h-3.5" /> Bradycardia alert (&lt; 60 bpm)
               </span>
             ) : latestHR > 100 ? (
-              <span className="text-rose-400 font-medium flex items-center gap-1">
+              <span className="badge-red">
                 <AlertTriangle className="w-3.5 h-3.5" /> Tachycardia alert (&gt; 100 bpm)
               </span>
             ) : (
-              <span className="text-emerald-400 flex items-center gap-1 font-medium">
+              <span className="badge-green">
                 <CheckCircle className="w-3.5 h-3.5" /> Normal sinus rhythm range
               </span>
             )}
@@ -113,33 +121,41 @@ export default function VitalsHistoryPage() {
         </div>
 
         {/* SpO2 */}
-        <div className="card border-cyan-500/30 bg-cyan-950/15 p-4.5 rounded-xl">
+        <div
+          className={`card p-5 ${
+            isSpO2Critical
+              ? 'border-[var(--status-crit-border)]'
+              : isSpO2Warn
+              ? 'border-[var(--status-warn-border)]'
+              : ''
+          }`}
+        >
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-cyan-400 text-xs font-semibold uppercase tracking-wider">
+            <div className="flex items-center gap-2 text-clinical-muted text-xs font-semibold uppercase tracking-wider">
               <Droplets className="w-4 h-4" />
               Blood Oxygen (SpO₂)
             </div>
-            <span className="text-[11px] font-mono text-slate-400">Normal: ≥ 95%</span>
+            <span className="text-[11px] font-mono tabular-nums text-clinical-muted">Ref: ≥ 95%</span>
           </div>
           <div className="mt-3 flex items-baseline gap-1.5">
-            <span className="text-3xl font-bold font-mono tracking-tight text-slate-100">
+            <span className="text-3xl font-semibold font-mono tabular-nums tracking-tight text-clinical-text">
               {latestSpO2 != null ? `${latestSpO2.toFixed(1)}` : '—'}
             </span>
-            <span className="text-xs text-slate-400 font-mono">%</span>
+            <span className="text-xs text-clinical-muted font-mono">%</span>
           </div>
-          <div className="mt-2 text-xs">
+          <div className="mt-2.5 text-xs">
             {latestSpO2 == null ? (
-              <span className="text-slate-500">No data received</span>
+              <span className="text-clinical-muted">No data received</span>
             ) : latestSpO2 < 90 ? (
-              <span className="text-rose-400 font-bold flex items-center gap-1">
+              <span className="badge-red font-semibold">
                 <AlertTriangle className="w-3.5 h-3.5" /> Severe Hypoxemia (&lt; 90%)
               </span>
             ) : latestSpO2 < 95 ? (
-              <span className="text-amber-400 font-medium flex items-center gap-1">
+              <span className="badge-yellow">
                 <AlertTriangle className="w-3.5 h-3.5" /> Borderline Saturation (90–94%)
               </span>
             ) : (
-              <span className="text-emerald-400 flex items-center gap-1 font-medium">
+              <span className="badge-green">
                 <CheckCircle className="w-3.5 h-3.5" /> Normal saturation level
               </span>
             )}
@@ -147,37 +163,45 @@ export default function VitalsHistoryPage() {
         </div>
 
         {/* Temperature */}
-        <div className="card border-amber-500/30 bg-amber-950/15 p-4.5 rounded-xl">
+        <div
+          className={`card p-5 ${
+            isTempCritical
+              ? 'border-[var(--status-crit-border)]'
+              : isTempWarn
+              ? 'border-[var(--status-warn-border)]'
+              : ''
+          }`}
+        >
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-amber-400 text-xs font-semibold uppercase tracking-wider">
+            <div className="flex items-center gap-2 text-clinical-muted text-xs font-semibold uppercase tracking-wider">
               <Thermometer className="w-4 h-4" />
               Temperature (DS18B20)
             </div>
-            <span className="text-[11px] font-mono text-slate-400">Normal: 36.1–37.2°C</span>
+            <span className="text-[11px] font-mono tabular-nums text-clinical-muted">Ref: 36.1–37.2°C</span>
           </div>
           <div className="mt-3 flex items-baseline gap-1.5">
-            <span className="text-3xl font-bold font-mono tracking-tight text-slate-100">
+            <span className="text-3xl font-semibold font-mono tabular-nums tracking-tight text-clinical-text">
               {latestTemp != null ? `${latestTemp.toFixed(1)}` : '—'}
             </span>
-            <span className="text-xs text-slate-400 font-mono">°C</span>
+            <span className="text-xs text-clinical-muted font-mono">°C</span>
           </div>
-          <div className="mt-2 text-xs">
+          <div className="mt-2.5 text-xs">
             {latestTemp == null ? (
-              <span className="text-slate-500">Sensor Disconnected</span>
+              <span className="text-clinical-muted">Sensor Disconnected</span>
             ) : latestTemp >= 38.0 ? (
-              <span className="text-rose-400 font-bold flex items-center gap-1">
+              <span className="badge-red font-semibold">
                 <AlertTriangle className="w-3.5 h-3.5" /> Pyrexia High Fever (&ge; 38.0°C)
               </span>
             ) : latestTemp > 37.2 ? (
-              <span className="text-amber-400 font-medium flex items-center gap-1">
+              <span className="badge-yellow">
                 <AlertTriangle className="w-3.5 h-3.5" /> Low-grade Elevation (37.3–37.9°C)
               </span>
             ) : latestTemp < 35.5 ? (
-              <span className="text-sky-400 font-medium flex items-center gap-1">
+              <span className="badge-yellow">
                 <AlertTriangle className="w-3.5 h-3.5" /> Hypothermia Risk (&lt; 35.5°C)
               </span>
             ) : (
-              <span className="text-emerald-400 flex items-center gap-1 font-medium">
+              <span className="badge-green">
                 <CheckCircle className="w-3.5 h-3.5" /> Normothermic baseline
               </span>
             )}
@@ -187,28 +211,28 @@ export default function VitalsHistoryPage() {
 
       {/* Historical Telemetry Logs Table Card */}
       <div className="card p-0 overflow-hidden">
-        <div className="p-4 border-b border-charcoal-700/60 bg-navy-950/40 flex items-center justify-between">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-2">
-            <Clock className="w-4 h-4 text-cyan-400" />
-            Telemetry Reading Log ({vitals.length} records)
+        <div className="p-4 border-b border-clinical-border bg-recessed flex items-center justify-between">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-clinical-text flex items-center gap-2">
+            <Clock className="w-4 h-4 text-clinical-muted" />
+            Telemetry Reading Log (<span className="tabular-nums">{vitals.length}</span> records)
           </h2>
-          <span className="text-[11px] font-mono text-slate-500">Auto-refreshing every 10s</span>
+          <span className="text-[11px] font-mono tabular-nums text-clinical-muted">Auto-refreshing every 10s</span>
         </div>
 
         {isLoading ? (
-          <div className="text-slate-500 text-xs text-center py-16 flex items-center justify-center gap-2">
-            <Activity className="w-4 h-4 animate-pulse text-cyan-400" />
+          <div className="text-clinical-muted text-xs text-center py-16 flex items-center justify-center gap-2">
+            <Activity className="w-4 h-4 text-clinical-accent" />
             Loading historical vitals records…
           </div>
         ) : vitals.length === 0 ? (
-          <div className="text-center py-16 text-slate-500 text-xs">
+          <div className="text-center py-16 text-clinical-muted text-xs">
             No telemetry records logged for this patient yet.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-charcoal-700/60 text-slate-400 bg-navy-950/30">
+                <tr className="border-b border-clinical-border text-clinical-muted bg-recessed">
                   <th className="px-5 py-3 font-semibold uppercase tracking-wider">Timestamp (UTC)</th>
                   <th className="px-5 py-3 font-semibold uppercase tracking-wider">Heart Rate</th>
                   <th className="px-5 py-3 font-semibold uppercase tracking-wider">SpO₂</th>
@@ -216,7 +240,7 @@ export default function VitalsHistoryPage() {
                   <th className="px-5 py-3 font-semibold uppercase tracking-wider">Ingest Source</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-charcoal-800/60">
+              <tbody className="divide-y divide-clinical-border">
                 {vitals.map(v => {
                   const isCritical =
                     v.heart_rate_bpm === 0 ||
@@ -226,67 +250,65 @@ export default function VitalsHistoryPage() {
                   return (
                     <tr
                       key={v.id}
-                      className={`hover:bg-charcoal-800/30 transition-colors ${
-                        isCritical ? 'bg-rose-950/15' : ''
-                      }`}
+                      className={`table-row ${isCritical ? 'bg-clinical-critical-bg' : ''}`}
                     >
-                      <td className="px-5 py-3 font-mono text-slate-400">
+                      <td className="px-5 py-3 font-mono tabular-nums text-clinical-muted">
                         {format(new Date(v.recorded_at), 'yyyy-MM-dd HH:mm:ss')}
                       </td>
                       <td className="px-5 py-3">
                         {v.heart_rate_bpm != null ? (
                           <span
-                            className={`font-mono font-semibold ${
+                            className={`font-mono tabular-nums font-semibold ${
                               v.heart_rate_bpm === 0
-                                ? 'text-rose-400 font-bold'
+                                ? 'text-clinical-critical font-bold'
                                 : v.heart_rate_bpm < 60 || v.heart_rate_bpm > 100
-                                ? 'text-amber-400'
-                                : 'text-slate-200'
+                                ? 'text-clinical-warning'
+                                : 'text-clinical-text'
                             }`}
                           >
                             {v.heart_rate_bpm.toFixed(0)} BPM
                           </span>
                         ) : (
-                          <span className="text-slate-600">—</span>
+                          <span className="text-clinical-muted">—</span>
                         )}
                       </td>
                       <td className="px-5 py-3">
                         {v.spo2_percent != null ? (
                           <span
-                            className={`font-mono font-semibold ${
+                            className={`font-mono tabular-nums font-semibold ${
                               v.spo2_percent < 90
-                                ? 'text-rose-400 font-bold'
+                                ? 'text-clinical-critical font-bold'
                                 : v.spo2_percent < 95
-                                ? 'text-amber-400'
-                                : 'text-slate-200'
+                                ? 'text-clinical-warning'
+                                : 'text-clinical-text'
                             }`}
                           >
                             {v.spo2_percent.toFixed(1)}%
                           </span>
                         ) : (
-                          <span className="text-slate-600">—</span>
+                          <span className="text-clinical-muted">—</span>
                         )}
                       </td>
                       <td className="px-5 py-3">
                         {v.temperature_c != null ? (
                           <span
-                            className={`font-mono font-semibold ${
+                            className={`font-mono tabular-nums font-semibold ${
                               v.temperature_c >= 38.0
-                                ? 'text-rose-400 font-bold'
+                                ? 'text-clinical-critical font-bold'
                                 : v.temperature_c > 37.2
-                                ? 'text-amber-400'
-                                : 'text-slate-200'
+                                ? 'text-clinical-warning'
+                                : 'text-clinical-text'
                             }`}
                           >
                             {v.temperature_c.toFixed(1)}°C
                           </span>
                         ) : (
-                          <span className="text-slate-500 italic">Disconnected</span>
+                          <span className="text-clinical-muted italic">Disconnected</span>
                         )}
                       </td>
                       <td className="px-5 py-3">
                         {v.is_simulated ? (
-                          <span className="badge-blue text-[10px]">Simulated Stream</span>
+                          <span className="badge-gray text-[10px]">Simulated Stream</span>
                         ) : (
                           <span className="badge-green text-[10px]">Physical Edge Node</span>
                         )}

@@ -23,8 +23,8 @@ const SettingsPage = React.lazy(() => import('./pages/SettingsPage'));
 function PageLoader() {
   return (
     <div className="flex items-center justify-center min-h-[400px]">
-      <div className="text-slate-500 flex items-center gap-2 text-sm font-medium">
-        <Activity className="w-4 h-4 text-cyan-400 animate-pulse" />
+      <div className="text-clinical-muted flex items-center gap-2 text-sm font-medium">
+        <Activity className="w-4 h-4 text-clinical-accent" />
         Loading module…
       </div>
     </div>

@@ -1,11 +1,12 @@
 import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, Download, AlertCircle, Activity, Brain, Info, Zap,
-  CheckCircle, Sliders, AlertTriangle, Grid, Eye, RefreshCw, ZoomIn
+  CheckCircle, Sliders, AlertTriangle, Grid
 } from 'lucide-react';
 import { api } from '../services/api';
+import { useTheme } from '../hooks/useTheme';
 import { format } from 'date-fns';
 import Plot from 'react-plotly.js';
 
@@ -23,53 +24,56 @@ function AIInsightCard({
     classification?.toLowerCase().includes('sinus');
 
   return (
-    <div className={`card ${status === 'completed' && !isNormal ? 'border-amber-500/40 bg-amber-950/15' : ''}`}>
-      <h2 className="text-sm font-semibold text-slate-100 flex items-center gap-2 mb-3">
-        <Brain className="w-4 h-4 text-cyan-400" />
+    <div
+      className={`card ${
+        status === 'completed' && !isNormal
+          ? 'border-[var(--status-warn-border)] bg-clinical-warning-bg'
+          : ''
+      }`}
+    >
+      <h2 className="text-sm font-semibold text-clinical-text flex items-center gap-2 mb-3">
+        <Brain className="w-4 h-4 text-clinical-muted" />
         Automated Rhythm Analysis (Research Classifier)
       </h2>
-      {status === 'pending' && <p className="text-slate-500 text-xs">Analysis queued…</p>}
+      {status === 'pending' && <p className="text-clinical-muted text-xs">Analysis queued…</p>}
       {status === 'processing' && (
-        <p className="text-cyan-400 text-xs flex items-center gap-2">
+        <p className="text-clinical-accent text-xs flex items-center gap-2">
           <Activity className="w-3.5 h-3.5 animate-pulse" />
           Evaluating rhythm morphology…
         </p>
       )}
-      {status === 'failed' && <p className="text-rose-400 text-xs">Automated evaluation failed.</p>}
+      {status === 'failed' && <p className="text-clinical-critical text-xs">Automated evaluation failed.</p>}
       {status === 'completed' && classification && (
         <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-200">{classification}</span>
-            <span
-              className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                isNormal
-                  ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                  : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-              }`}
-            >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-clinical-text">{classification}</span>
+            <span className={isNormal ? 'badge-green' : 'badge-yellow'}>
               {isNormal ? 'Normal Sinus Rhythm' : 'Aberrant Waveform'}
             </span>
           </div>
 
           {confidence != null && (
             <div className="space-y-1">
-              <div className="flex justify-between text-[11px] text-slate-400">
+              <div className="flex justify-between text-[11px] text-clinical-muted">
                 <span>Confidence Index:</span>
-                <span className="font-mono text-cyan-400">{(confidence * 100).toFixed(1)}%</span>
+                <span className="font-mono tabular-nums text-clinical-accent font-medium">
+                  {(confidence * 100).toFixed(1)}%
+                </span>
               </div>
-              <div className="w-full bg-navy-950 rounded-full h-1.5 overflow-hidden border border-charcoal-700">
+              <div className="w-full bg-recessed rounded-full h-1.5 overflow-hidden border border-clinical-border">
                 <div
-                  className={`h-full rounded-full transition-all duration-500 ${
-                    isNormal ? 'bg-emerald-400' : 'bg-amber-400'
-                  }`}
-                  style={{ width: `${(confidence * 100).toFixed(0)}%` }}
+                  className="h-full rounded-full transition-all duration-300"
+                  style={{
+                    width: `${(confidence * 100).toFixed(0)}%`,
+                    backgroundColor: isNormal ? 'var(--status-success-fg)' : 'var(--status-warn-fg)',
+                  }}
                 />
               </div>
             </div>
           )}
 
-          <div className="p-2.5 rounded-lg bg-navy-950/60 border border-charcoal-700/60 text-[11px] text-slate-400 flex items-center gap-2">
-            <Info className="w-4 h-4 text-amber-400 flex-shrink-0" />
+          <div className="p-2.5 rounded-lg bg-recessed border border-clinical-border text-[11px] text-clinical-muted flex items-center gap-2">
+            <Info className="w-4 h-4 text-clinical-muted flex-shrink-0" />
             <span>Academic classifier verification: Non-diagnostic prototype advisory.</span>
           </div>
         </div>
@@ -82,9 +86,10 @@ export default function ECGViewerPage() {
   const { recordingId } = useParams<{ recordingId: string }>();
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const { theme } = useTheme();
 
   const [filterMode, setFilterMode] = useState<'filtered' | 'raw'>('filtered');
-  const [gridTheme, setGridTheme] = useState<'oscilloscope' | 'paper'>('oscilloscope');
+  const [gridTheme, setGridTheme] = useState<'calibrated' | 'paper'>('calibrated');
   const [downloadingCSV, setDownloadingCSV] = useState(false);
   const [downloadingPNG, setDownloadingPNG] = useState(false);
 
@@ -179,8 +184,8 @@ export default function ECGViewerPage() {
   if (recLoading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-slate-400 flex items-center gap-2.5 text-sm font-medium">
-          <Activity className="w-5 h-5 text-cyan-400 animate-pulse" />
+        <div className="text-clinical-muted flex items-center gap-2.5 text-sm font-medium">
+          <Activity className="w-4 h-4 text-clinical-accent" />
           Reconstructing multi-batch ECG waveform timeline…
         </div>
       </div>
@@ -189,9 +194,9 @@ export default function ECGViewerPage() {
 
   if (recError || !recording) {
     return (
-      <div className="card border-rose-500/40 bg-rose-950/20 p-4 text-rose-300 flex items-center justify-between">
+      <div className="card border-[var(--status-crit-border)] bg-clinical-critical-bg p-4 text-clinical-critical flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <AlertCircle className="w-5 h-5 text-rose-400 flex-shrink-0" />
+          <AlertCircle className="w-5 h-5 flex-shrink-0" />
           <span>ECG session recording was not found or failed to load.</span>
         </div>
         <button className="btn-secondary text-xs" onClick={() => navigate('/recordings')}>
@@ -201,58 +206,67 @@ export default function ECGViewerPage() {
     );
   }
 
-  // Plotly Color Scheme Configuration based on selected grid theme
+  // Calibrated Plotly trace & grid strictly following Swiss Clinical Light vs True Obsidian Dark
   const isPaper = gridTheme === 'paper';
-  const paperBgColor = isPaper ? '#fff9f9' : '#060a12';
-  const plotBgColor = isPaper ? '#fff9f9' : '#060a12';
-  const gridColorMajor = isPaper ? 'rgba(239, 68, 68, 0.28)' : 'rgba(14, 165, 233, 0.15)';
-  const gridColorMinor = isPaper ? 'rgba(239, 68, 68, 0.12)' : 'rgba(14, 165, 233, 0.06)';
-  const traceLineColor = isPaper ? '#b91c1c' : '#22d3ee'; // Medical crimson trace on paper vs cyan on oscilloscope
-  const textColor = isPaper ? '#7f1d1d' : '#94a3b8';
+  const isDark = theme === 'dark';
+  const paperBgColor = isPaper ? '#fff9f9' : isDark ? '#131518' : '#FFFFFF';
+  const plotBgColor = isPaper ? '#fff9f9' : isDark ? '#0B0C0E' : '#F7F8F7';
+  const gridColorMajor = isPaper
+    ? 'rgba(192, 50, 33, 0.25)'
+    : isDark
+    ? 'rgba(242, 244, 247, 0.12)'
+    : 'rgba(17, 24, 23, 0.10)';
+  const gridColorMinor = isPaper
+    ? 'rgba(192, 50, 33, 0.10)'
+    : isDark
+    ? 'rgba(242, 244, 247, 0.05)'
+    : 'rgba(17, 24, 23, 0.05)';
+  const traceLineColor = isPaper ? '#C03221' : isDark ? '#2DD4A0' : '#0D7A5F';
+  const textColor = isPaper ? '#7F1D1D' : isDark ? '#8B93A1' : '#5C6967';
 
   return (
     <div className="space-y-6 max-w-6xl">
       {/* Top Header & Breadcrumb */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-charcoal-700/60">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-clinical-border">
         <div className="flex items-start gap-3">
           <button
             onClick={() => navigate('/recordings')}
-            className="p-2 rounded-lg bg-charcoal-800 text-slate-400 hover:text-slate-200 border border-charcoal-700 transition-colors mt-0.5"
+            className="btn-secondary p-2 mt-0.5"
             title="Return to ECG Sessions"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-xl font-bold tracking-tight text-slate-100 flex items-center gap-2">
-                <Zap className="w-5 h-5 text-cyan-400" />
+              <h1 className="text-xl font-bold tracking-tight text-clinical-text flex items-center gap-2">
+                <Zap className="w-5 h-5 text-clinical-accent" />
                 ECG Waveform Analysis
               </h1>
-              <span className="font-mono text-xs px-2.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+              <span className="font-mono tabular-nums text-xs px-2.5 py-0.5 rounded bg-recessed text-clinical-accent border border-clinical-border">
                 {recording.session_id || recording.recording_id}
               </span>
               {recording.is_simulated && (
-                <span className="badge-blue text-[11px]">Simulated Data</span>
+                <span className="badge-gray text-[11px]">Simulated Data</span>
               )}
               {((recording.lead_off_count ?? 0) > 0 || recording.lead_off) && (
                 <span className="badge-red text-[11px]">Lead-Off Event</span>
               )}
               <span
-                className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                className={
                   recording.status === 'Completed'
-                    ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                    ? 'badge-green'
                     : recording.status === 'Incomplete'
-                    ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-                    : 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30'
-                }`}
+                    ? 'badge-yellow'
+                    : 'badge-blue'
+                }
               >
                 {recording.status}
               </span>
             </div>
-            <p className="text-slate-400 text-xs mt-1">
+            <p className="text-clinical-muted text-xs mt-1 tabular-nums">
               Started {format(new Date(recording.started_at || recording.recorded_at || recording.created_at), 'MMMM d, yyyy HH:mm:ss')} ·{' '}
-              <span className="font-mono text-slate-300 font-semibold">{recording.total_samples || recording.sample_count || 0}</span> samples @ {recording.sampling_rate_hz} Hz ·{' '}
-              {samples ? <span className="font-mono text-cyan-400">{samples.duration_seconds.toFixed(2)}s duration</span> : '…'}
+              <span className="font-mono text-clinical-text font-semibold">{recording.total_samples || recording.sample_count || 0}</span> samples @ {recording.sampling_rate_hz} Hz ·{' '}
+              {samples ? <span className="font-mono text-clinical-accent">{samples.duration_seconds.toFixed(2)}s duration</span> : '…'}
             </p>
           </div>
         </div>
@@ -291,19 +305,19 @@ export default function ECGViewerPage() {
       </div>
 
       {/* Signal Controls & Filter Toggle Bar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-navy-900/90 border border-charcoal-700/70 p-3 rounded-xl">
+      <div className="card p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         {/* Left: Filter Toggle */}
-        <div className="flex items-center gap-2.5">
-          <Sliders className="w-4 h-4 text-cyan-400" />
-          <span className="text-xs font-semibold text-slate-300">Filter Engine:</span>
-          <div className="inline-flex rounded-lg p-0.5 bg-navy-950 border border-charcoal-700">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <Sliders className="w-4 h-4 text-clinical-muted" />
+          <span className="text-xs font-semibold text-clinical-text">Filter Engine:</span>
+          <div className="inline-flex rounded-lg p-0.5 bg-recessed border border-clinical-border">
             <button
               type="button"
               onClick={() => setFilterMode('filtered')}
-              className={`px-3 py-1 text-xs font-medium rounded-md transition-all ${
+              className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${
                 filterMode === 'filtered'
-                  ? 'bg-cyan-500 text-slate-950 font-semibold shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)] font-semibold'
+                  : 'text-clinical-muted hover:text-clinical-text'
               }`}
             >
               0.5–40 Hz Zero-Phase SOS Bandpass
@@ -311,10 +325,10 @@ export default function ECGViewerPage() {
             <button
               type="button"
               onClick={() => setFilterMode('raw')}
-              className={`px-3 py-1 text-xs font-medium rounded-md transition-all ${
+              className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${
                 filterMode === 'raw'
-                  ? 'bg-cyan-500 text-slate-950 font-semibold shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)] font-semibold'
+                  : 'text-clinical-muted hover:text-clinical-text'
               }`}
             >
               Raw ADC Counts
@@ -322,29 +336,29 @@ export default function ECGViewerPage() {
           </div>
         </div>
 
-        {/* Right: Grid Theme Switcher (Medical Paper vs Oscilloscope) */}
-        <div className="flex items-center gap-2.5">
-          <Grid className="w-4 h-4 text-slate-400" />
-          <span className="text-xs font-semibold text-slate-300">Chart Grid:</span>
-          <div className="inline-flex rounded-lg p-0.5 bg-navy-950 border border-charcoal-700">
+        {/* Right: Grid Theme Switcher */}
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <Grid className="w-4 h-4 text-clinical-muted" />
+          <span className="text-xs font-semibold text-clinical-text">Chart Grid:</span>
+          <div className="inline-flex rounded-lg p-0.5 bg-recessed border border-clinical-border">
             <button
               type="button"
-              onClick={() => setGridTheme('oscilloscope')}
-              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-all ${
-                gridTheme === 'oscilloscope'
-                  ? 'bg-charcoal-700 text-cyan-300 font-semibold'
-                  : 'text-slate-400 hover:text-slate-200'
+              onClick={() => setGridTheme('calibrated')}
+              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
+                gridTheme === 'calibrated'
+                  ? 'bg-surface border border-clinical-border text-clinical-text font-semibold dark:bg-elevated'
+                  : 'text-clinical-muted hover:text-clinical-text border border-transparent'
               }`}
             >
-              Dark Oscilloscope
+              Calibrated Grid
             </button>
             <button
               type="button"
               onClick={() => setGridTheme('paper')}
-              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-all ${
+              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
                 gridTheme === 'paper'
-                  ? 'bg-rose-950 text-rose-300 border border-rose-500/40 font-semibold'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-clinical-critical-bg text-clinical-critical border border-[var(--status-crit-border)] font-semibold'
+                  : 'text-clinical-muted hover:text-clinical-text border border-transparent'
               }`}
             >
               Clinical ECG Paper
@@ -355,21 +369,21 @@ export default function ECGViewerPage() {
 
       {/* Sequence Gap Alert Banner */}
       {samples?.has_gaps && (
-        <div className="card border-amber-500/40 bg-amber-950/20 p-3.5 flex items-center gap-3 text-amber-300 text-xs">
-          <AlertTriangle className="w-5 h-5 flex-shrink-0 text-amber-400" />
+        <div className="card border-[var(--status-warn-border)] bg-clinical-warning-bg p-3.5 flex items-center gap-3 text-clinical-warning text-xs">
+          <AlertTriangle className="w-5 h-5 flex-shrink-0" />
           <div>
-            <span className="font-semibold text-amber-200">Missing Batch Disconnects Detected:</span> Sequences [
-            {samples.missing_sequences?.join(', ') || 'N/A'}] were dropped or delayed by cellular transmission.
+            <span className="font-semibold">Missing Batch Disconnects Detected:</span> Sequences [
+            <span className="font-mono tabular-nums">{samples.missing_sequences?.join(', ') || 'N/A'}</span>] were dropped or delayed by cellular transmission.
             The waveform explicitly breaks with a blank interval to prevent diagnostic artifacts.
           </div>
         </div>
       )}
 
-      {/* High-Resolution Interactive Plotly Canvas */}
-      <div className={`card p-0 overflow-hidden border ${isPaper ? 'border-rose-200' : 'border-charcoal-700/80 shadow-2xl'}`}>
+      {/* High-Resolution Interactive Plotly Canvas (No gradient fills) */}
+      <div className={`card p-0 overflow-hidden ${isPaper ? 'border-[var(--status-crit-border)]' : 'border-clinical-border'}`}>
         {samplesLoading ? (
-          <div className="h-96 flex items-center justify-center text-slate-400 text-xs gap-2">
-            <Activity className="w-4 h-4 animate-pulse text-cyan-400" />
+          <div className="h-96 flex items-center justify-center text-clinical-muted text-xs gap-2">
+            <Activity className="w-4 h-4 text-clinical-accent" />
             Loading 250 Hz sample array…
           </div>
         ) : samples && displayedSamples.length > 0 ? (
@@ -385,7 +399,7 @@ export default function ECGViewerPage() {
               },
               name: filterMode === 'filtered' ? 'Filtered ECG' : 'Raw ADC',
               hovertemplate: '%{x:.3f}s: %{y:.1f} ' + (recording.unit || recording.ecg_unit || 'adc_counts') + '<extra></extra>',
-              connectgaps: false, // Never interpolate across dropped telemetry batches!
+              connectgaps: false,
             }]}
             layout={{
               paper_bgcolor: paperBgColor,
@@ -394,10 +408,10 @@ export default function ECGViewerPage() {
               xaxis: {
                 title: { text: 'Time (seconds)', font: { color: textColor, size: 12, family: 'Inter' } },
                 gridcolor: gridColorMinor,
-                linecolor: textColor,
+                linecolor: gridColorMajor,
                 tickfont: { color: textColor, size: 11, family: 'JetBrains Mono' },
                 zeroline: false,
-                dtick: 0.2, // Standard ECG major grid spacing (0.2s = 5 small boxes)
+                dtick: 0.2,
               },
               yaxis: {
                 title: {
@@ -405,7 +419,7 @@ export default function ECGViewerPage() {
                   font: { color: textColor, size: 12, family: 'Inter' }
                 },
                 gridcolor: gridColorMinor,
-                linecolor: textColor,
+                linecolor: gridColorMajor,
                 tickfont: { color: textColor, size: 11, family: 'JetBrains Mono' },
                 zeroline: true,
                 zerolinecolor: gridColorMajor,
@@ -426,7 +440,7 @@ export default function ECGViewerPage() {
             useResizeHandler
           />
         ) : (
-          <div className="h-96 flex items-center justify-center text-slate-500 text-xs">
+          <div className="h-96 flex items-center justify-center text-clinical-muted text-xs">
             No ECG waveform samples available for this recording session.
           </div>
         )}
@@ -436,11 +450,11 @@ export default function ECGViewerPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Technical Diagnostics */}
         <div className="card space-y-3">
-          <h2 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
-            <Info className="w-4 h-4 text-cyan-400" />
+          <h2 className="text-sm font-semibold text-clinical-text flex items-center gap-2">
+            <Info className="w-4 h-4 text-clinical-muted" />
             Signal &amp; Telemetry Diagnostics
           </h2>
-          <div className="divide-y divide-charcoal-800/60 text-xs">
+          <div className="divide-y divide-clinical-border text-xs">
             {[
               { label: 'Session Identifier', value: recording.session_id || recording.recording_id || '—', mono: true },
               { label: 'Hardware Sensor', value: 'AD8232 Single-Lead ECG', mono: false },
@@ -451,8 +465,8 @@ export default function ECGViewerPage() {
               { label: 'Electrode Detachments', value: `${recording.lead_off_count ?? (recording.lead_off ? 1 : 0)} event(s)`, mono: true },
             ].map(({ label, value, mono }) => (
               <div key={label} className="py-2.5 flex items-center justify-between">
-                <span className="text-slate-400">{label}</span>
-                <span className={`text-slate-200 ${mono ? 'font-mono' : 'font-medium'}`}>{value}</span>
+                <span className="text-clinical-muted">{label}</span>
+                <span className={`text-clinical-text ${mono ? 'font-mono tabular-nums' : 'font-medium'}`}>{value}</span>
               </div>
             ))}
           </div>

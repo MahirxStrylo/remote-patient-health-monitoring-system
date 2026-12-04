@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  Cpu, Plus, AlertCircle, X, CheckCircle, Clock, WifiOff, Copy, Eye, EyeOff, RotateCw, ShieldAlert, Key, Radio, Edit3, Smartphone
+  Cpu, Plus, AlertCircle, X, Clock, WifiOff, Copy, Eye, EyeOff, RotateCw, ShieldAlert, Key, Edit3, Smartphone
 } from 'lucide-react';
 import { api } from '../services/api';
 import type { Device, DeviceCreate, DeviceUpdate, DeviceKeyRotateResponse } from '../types';
@@ -13,11 +13,11 @@ function DeviceStatusBadge({ lastSeen, isActive }: { lastSeen: string | null; is
   const mins = differenceInMinutes(new Date(), new Date(lastSeen));
   if (mins < 10) return (
     <span className="badge-green">
-      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+      <span className="w-1.5 h-1.5 rounded-full bg-current" />
       Online
     </span>
   );
-  if (mins < 60) return <span className="badge-yellow"><Clock className="w-3 h-3" />Stale (&lt;60m)</span>;
+  if (mins < 60) return <span className="badge-yellow tabular-nums"><Clock className="w-3 h-3" />Stale (&lt;60m)</span>;
   return <span className="badge-red"><WifiOff className="w-3 h-3" />Offline</span>;
 }
 
@@ -30,13 +30,13 @@ function ApiKeyDisplay({ apiKey, title = "New Device API Key" }: { apiKey: strin
     setTimeout(() => setCopied(false), 2500);
   };
   return (
-    <div className="bg-navy-950/90 border border-charcoal-700 rounded-xl p-4 mt-3">
-      <div className="text-xs text-amber-300 font-semibold mb-2 flex items-center gap-1.5">
-        <Key className="w-4 h-4 text-amber-400" />
+    <div className="bg-recessed border border-clinical-border rounded-xl p-4 mt-3">
+      <div className="text-xs text-clinical-warning font-semibold mb-2 flex items-center gap-1.5">
+        <Key className="w-4 h-4" />
         {title} — Copy into ESP32 firmware now. It cannot be shown again.
       </div>
       <div className="flex items-center gap-2">
-        <code className="flex-1 font-mono text-xs text-emerald-400 break-all bg-navy-900 px-3 py-2 rounded-lg border border-charcoal-800">
+        <code className="flex-1 font-mono text-xs text-clinical-success break-all bg-surface px-3 py-2 rounded-lg border border-clinical-border">
           {visible ? apiKey : '•'.repeat(40)}
         </code>
         <button
@@ -55,7 +55,7 @@ function ApiKeyDisplay({ apiKey, title = "New Device API Key" }: { apiKey: strin
           {copied ? 'Copied' : 'Copy'}
         </button>
       </div>
-      {copied && <div className="text-xs text-emerald-400 mt-2 font-mono">✓ Secret copied to clipboard successfully!</div>}
+      {copied && <div className="text-xs text-clinical-success mt-2 font-mono">✓ Secret copied to clipboard successfully!</div>}
     </div>
   );
 }
@@ -83,23 +83,23 @@ function AddDeviceModal({ onClose, onCreated }: { onClose: () => void; onCreated
   });
 
   return (
-    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="card w-full max-w-md shadow-2xl border border-charcoal-700/80 bg-navy-900/95">
-        <div className="flex items-center justify-between pb-3.5 mb-4 border-b border-charcoal-700/60">
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+      <div className="card w-full max-w-md">
+        <div className="flex items-center justify-between pb-3.5 mb-4 border-b border-clinical-border">
           <div>
-            <h2 className="text-slate-100 font-semibold text-base flex items-center gap-2">
-              <Cpu className="w-4 h-4 text-cyan-400" />
+            <h2 className="text-clinical-text font-semibold text-base flex items-center gap-2">
+              <Cpu className="w-4 h-4 text-clinical-accent" />
               Provision Edge IoT Device
             </h2>
-            <p className="text-slate-400 text-xs mt-0.5">Generates cryptographic device identity and API key.</p>
+            <p className="text-clinical-muted text-xs mt-0.5">Generates cryptographic device identity and API key.</p>
           </div>
-          <button onClick={onClose} className="p-1 rounded text-slate-400 hover:text-slate-200">
+          <button onClick={onClose} className="p-1 rounded text-clinical-muted hover:text-clinical-text hover:bg-recessed">
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {error && (
-          <div className="text-rose-400 text-xs mb-4 p-3 bg-rose-950/40 border border-rose-500/40 rounded-lg flex items-center gap-2">
+          <div className="text-clinical-critical text-xs mb-4 p-3 bg-clinical-critical-bg border border-[var(--status-crit-border)] rounded-lg flex items-center gap-2">
             <AlertCircle className="w-4 h-4 flex-shrink-0" />
             <span>{error}</span>
           </div>
@@ -109,13 +109,13 @@ function AddDeviceModal({ onClose, onCreated }: { onClose: () => void; onCreated
           <div>
             <label className="label">Device Hardware Identifier *</label>
             <input
-              className="input font-mono"
+              className="input font-mono tabular-nums"
               placeholder="e.g. ESP32-002"
               value={form.device_id}
               onChange={e => setForm(f => ({ ...f, device_id: e.target.value.toUpperCase() }))}
               required
             />
-            <span className="text-[10px] text-slate-500 mt-1 block">Must match `DEVICE_ID` defined in ESP32 firmware.</span>
+            <span className="text-[10px] text-clinical-muted mt-1 block">Must match `DEVICE_ID` defined in ESP32 firmware.</span>
           </div>
 
           <div>
@@ -130,14 +130,14 @@ function AddDeviceModal({ onClose, onCreated }: { onClose: () => void; onCreated
           <div>
             <label className="label">SIM800L SIM Phone Number (Optional)</label>
             <input
-              className="input font-mono"
+              className="input font-mono tabular-nums"
               placeholder="e.g. +8801812345678"
               onChange={e => setForm(f => ({ ...f, sim_phone_number: e.target.value || undefined }))}
             />
-            <span className="text-[10px] text-slate-500 mt-1 block">Phone number of SIM card inserted inside SIM800L GSM modem.</span>
+            <span className="text-[10px] text-clinical-muted mt-1 block">Phone number of SIM card inserted inside SIM800L GSM modem.</span>
           </div>
 
-          <div className="flex gap-3 pt-3 border-t border-charcoal-700/60">
+          <div className="flex gap-3 pt-3 border-t border-clinical-border">
             <button type="button" className="btn-secondary flex-1" onClick={onClose}>Cancel</button>
             <button
               type="submit"
@@ -185,23 +185,23 @@ function EditDeviceModal({ device, onClose }: { device: Device; onClose: () => v
   });
 
   return (
-    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="card w-full max-w-md shadow-2xl border border-charcoal-700/80 bg-navy-900/95">
-        <div className="flex items-center justify-between pb-3.5 mb-4 border-b border-charcoal-700/60">
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+      <div className="card w-full max-w-md">
+        <div className="flex items-center justify-between pb-3.5 mb-4 border-b border-clinical-border">
           <div>
-            <h2 className="text-slate-100 font-semibold text-base flex items-center gap-2">
-              <Edit3 className="w-4 h-4 text-cyan-400" />
+            <h2 className="text-clinical-text font-semibold text-base flex items-center gap-2">
+              <Edit3 className="w-4 h-4 text-clinical-accent" />
               Configure Device {device.device_id}
             </h2>
-            <p className="text-slate-400 text-xs mt-0.5">Bind registered patient and SIM800L phone number.</p>
+            <p className="text-clinical-muted text-xs mt-0.5">Bind registered patient and SIM800L phone number.</p>
           </div>
-          <button onClick={onClose} className="p-1 rounded text-slate-400 hover:text-slate-200">
+          <button onClick={onClose} className="p-1 rounded text-clinical-muted hover:text-clinical-text hover:bg-recessed">
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {error && (
-          <div className="text-rose-400 text-xs mb-4 p-3 bg-rose-950/40 border border-rose-500/40 rounded-lg">
+          <div className="text-clinical-critical text-xs mb-4 p-3 bg-clinical-critical-bg border border-[var(--status-crit-border)] rounded-lg">
             {error}
           </div>
         )}
@@ -221,7 +221,7 @@ function EditDeviceModal({ device, onClose }: { device: Device; onClose: () => v
                 </option>
               ))}
             </select>
-            <span className="text-[10px] text-slate-500 mt-1 block">
+            <span className="text-[10px] text-clinical-muted mt-1 block">
               Enforces one registered ESP32/SIM800L device per patient. Unassign an existing device before reassigning.
             </span>
           </div>
@@ -229,7 +229,7 @@ function EditDeviceModal({ device, onClose }: { device: Device; onClose: () => v
           <div>
             <label className="label">SIM800L SIM Phone Number</label>
             <input
-              className="input font-mono text-xs"
+              className="input font-mono tabular-nums text-xs"
               placeholder="e.g. +8801812345678"
               value={form.sim_phone_number ?? ''}
               onChange={e => setForm(f => ({ ...f, sim_phone_number: e.target.value }))}
@@ -245,7 +245,7 @@ function EditDeviceModal({ device, onClose }: { device: Device; onClose: () => v
             />
           </div>
 
-          <div className="flex gap-3 pt-3 border-t border-charcoal-700/60">
+          <div className="flex gap-3 pt-3 border-t border-clinical-border">
             <button type="button" className="btn-secondary flex-1 text-xs" onClick={onClose}>Cancel</button>
             <button type="submit" className="btn-primary flex-1 text-xs" disabled={mutation.isPending}>
               {mutation.isPending ? 'Saving…' : 'Save Configuration'}
@@ -299,13 +299,13 @@ export default function DevicesPage() {
   return (
     <div className="space-y-6 max-w-7xl">
       {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-charcoal-700/60">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-clinical-border">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-100 flex items-center gap-2">
-            <Cpu className="w-5 h-5 text-cyan-400" />
+          <h1 className="text-xl font-bold tracking-tight text-clinical-text flex items-center gap-2">
+            <Cpu className="w-5 h-5 text-clinical-muted" />
             Edge Device Registry
           </h1>
-          <p className="text-slate-400 text-xs mt-0.5">
+          <p className="text-clinical-muted text-xs mt-0.5">
             Cryptographic key management, node heartbeat status, and cellular gateway authentication
           </p>
         </div>
@@ -318,12 +318,12 @@ export default function DevicesPage() {
 
       {/* Secret Display Banner (Newly Provisioned Key) */}
       {newDeviceKey && (
-        <div className="p-4 rounded-xl border border-emerald-500/40 bg-emerald-950/20 space-y-2">
+        <div className="card p-4 border-[var(--status-success-border)] bg-clinical-success-bg space-y-2">
           <div className="flex items-center justify-between">
-            <span className="font-semibold text-xs text-emerald-300">
+            <span className="font-semibold text-xs text-clinical-success">
               ✓ Hardware Node {newDeviceKey.deviceId} Provisioned
             </span>
-            <button onClick={() => setNewDeviceKey(null)} className="text-slate-400 hover:text-slate-200">
+            <button onClick={() => setNewDeviceKey(null)} className="text-clinical-muted hover:text-clinical-text">
               <X className="w-4 h-4" />
             </button>
           </div>
@@ -333,12 +333,12 @@ export default function DevicesPage() {
 
       {/* Secret Display Banner (Rotated Key) */}
       {rotatedKey && (
-        <div className="p-4 rounded-xl border border-cyan-500/40 bg-cyan-950/20 space-y-2">
+        <div className="card p-4 border-clinical-accent-border bg-clinical-accent-soft space-y-2">
           <div className="flex items-center justify-between">
-            <span className="font-semibold text-xs text-cyan-300">
+            <span className="font-semibold text-xs text-clinical-accent">
               ✓ API Key Rotated for {rotatedKey.device_id}
             </span>
-            <button onClick={() => setRotatedKey(null)} className="text-slate-400 hover:text-slate-200">
+            <button onClick={() => setRotatedKey(null)} className="text-clinical-muted hover:text-clinical-text">
               <X className="w-4 h-4" />
             </button>
           </div>
@@ -349,15 +349,15 @@ export default function DevicesPage() {
       {/* Devices Table Card */}
       <div className="card p-0 overflow-hidden">
         {isLoading ? (
-          <div className="text-slate-500 text-xs text-center py-16 flex items-center justify-center gap-2">
-            <Cpu className="w-4 h-4 animate-pulse text-cyan-400" />
+          <div className="text-clinical-muted text-xs text-center py-16 flex items-center justify-center gap-2">
+            <Cpu className="w-4 h-4 text-clinical-accent" />
             Scanning edge hardware nodes…
           </div>
         ) : !devices?.length ? (
           <div className="text-center py-16 px-4">
-            <Cpu className="w-10 h-10 text-slate-700 mx-auto mb-3" />
-            <div className="text-slate-300 font-medium text-sm">No hardware devices provisioned yet.</div>
-            <p className="text-slate-500 text-xs mt-1">Register your first ESP32 node to generate an ingestion key.</p>
+            <Cpu className="w-10 h-10 text-clinical-muted mx-auto mb-3" />
+            <div className="text-clinical-text font-medium text-sm">No hardware devices provisioned yet.</div>
+            <p className="text-clinical-muted text-xs mt-1">Register your first ESP32 node to generate an ingestion key.</p>
             <button className="btn-primary text-xs mt-4" onClick={() => setShowAdd(true)}>
               Provision First Device
             </button>
@@ -366,7 +366,7 @@ export default function DevicesPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-charcoal-700/60 bg-navy-950/40 text-slate-400">
+                <tr className="border-b border-clinical-border bg-recessed text-clinical-muted">
                   <th className="px-5 py-3 font-semibold uppercase tracking-wider">Device ID</th>
                   <th className="px-5 py-3 font-semibold uppercase tracking-wider">Heartbeat</th>
                   <th className="px-5 py-3 font-semibold uppercase tracking-wider">API Key Index</th>
@@ -375,44 +375,44 @@ export default function DevicesPage() {
                   <th className="px-5 py-3 font-semibold uppercase tracking-wider text-right">Security Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-charcoal-800/60">
+              <tbody className="divide-y divide-clinical-border">
                 {devices.map(d => (
-                  <tr key={d.id} className="hover:bg-charcoal-800/30 transition-colors">
+                  <tr key={d.id} className="table-row">
                     <td className="px-5 py-3.5">
-                      <div className="font-mono font-semibold text-cyan-400 text-xs">{d.device_id}</div>
-                      {d.description && <div className="text-slate-400 text-[11px] mt-0.5">{d.description}</div>}
+                      <div className="font-mono tabular-nums font-semibold text-clinical-accent text-xs">{d.device_id}</div>
+                      {d.description && <div className="text-clinical-muted text-[11px] mt-0.5">{d.description}</div>}
                     </td>
 
                     <td className="px-5 py-3.5">
                       <DeviceStatusBadge lastSeen={d.last_seen} isActive={d.is_active} />
                     </td>
 
-                    <td className="px-5 py-3.5 font-mono text-xs">
+                    <td className="px-5 py-3.5 font-mono tabular-nums text-xs">
                       {d.api_key_prefix ? (
-                        <span className="flex items-center gap-1.5 text-slate-300">
-                          <Key className="w-3.5 h-3.5 text-cyan-400" />
+                        <span className="flex items-center gap-1.5 text-clinical-text">
+                          <Key className="w-3.5 h-3.5 text-clinical-muted" />
                           {d.api_key_prefix}…
                         </span>
                       ) : (
-                        <span className="text-slate-500">Legacy Hash</span>
+                        <span className="text-clinical-muted">Legacy Hash</span>
                       )}
                     </td>
 
-                    <td className="px-5 py-3.5 text-slate-300 hidden md:table-cell">
+                    <td className="px-5 py-3.5 text-clinical-text hidden md:table-cell">
                       {d.patient_id ? (
-                        <span className="font-mono text-cyan-400 font-medium">Patient #{d.patient_id}</span>
+                        <span className="font-mono tabular-nums text-clinical-accent font-medium">Patient #{d.patient_id}</span>
                       ) : (
-                        <span className="text-slate-500 italic">Unassigned</span>
+                        <span className="text-clinical-muted italic">Unassigned</span>
                       )}
                       {d.sim_phone_number && (
-                        <div className="text-[11px] text-slate-400 font-mono mt-0.5 flex items-center gap-1">
-                          <Smartphone className="w-3 h-3 text-emerald-400" />
+                        <div className="text-[11px] text-clinical-muted font-mono tabular-nums mt-0.5 flex items-center gap-1">
+                          <Smartphone className="w-3 h-3 text-clinical-success" />
                           {d.sim_phone_number}
                         </div>
                       )}
                     </td>
 
-                    <td className="px-5 py-3.5 text-slate-400 text-[11px] hidden lg:table-cell font-mono">
+                    <td className="px-5 py-3.5 text-clinical-muted text-[11px] hidden lg:table-cell font-mono tabular-nums">
                       {d.last_seen ? formatDistanceToNow(new Date(d.last_seen), { addSuffix: true }) : 'Never'}
                     </td>
 
@@ -422,7 +422,7 @@ export default function DevicesPage() {
                         className="btn-secondary text-xs py-1 px-2.5 inline-flex items-center gap-1"
                         title="Edit assignment and SIM phone number"
                       >
-                        <Edit3 className="w-3 h-3 text-emerald-400" />
+                        <Edit3 className="w-3 h-3 text-clinical-muted" />
                         Configure
                       </button>
 
@@ -431,14 +431,14 @@ export default function DevicesPage() {
                         className="btn-secondary text-xs py-1 px-2.5 inline-flex items-center gap-1"
                         title="Rotate device secret"
                       >
-                        <RotateCw className="w-3 h-3 text-cyan-400" />
+                        <RotateCw className="w-3 h-3 text-clinical-muted" />
                         Rotate
                       </button>
 
                       {d.is_active && (
                         <button
                           onClick={() => handleRevoke(d)}
-                          className="btn-secondary text-xs py-1 px-2.5 inline-flex items-center gap-1 text-rose-400 hover:text-rose-300 border-rose-900/40 hover:bg-rose-950/20"
+                          className="btn-secondary text-xs py-1 px-2.5 inline-flex items-center gap-1 text-clinical-critical border-[var(--status-crit-border)] hover:bg-clinical-critical-bg"
                           title="Revoke device access"
                         >
                           <ShieldAlert className="w-3 h-3" />

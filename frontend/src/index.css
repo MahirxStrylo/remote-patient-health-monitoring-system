@@ -5,156 +5,204 @@
 @tailwind utilities;
 
 @layer base {
-  html {
-    @apply antialiased font-sans transition-colors duration-200;
+  :root,
+  html.light {
+    --bg-canvas: #F7F8F7;
+    --bg-surface: #FFFFFF;
+    --bg-recessed: #F0F2F1;
+    --bg-elevated: #EAEFED;
+    --border-subtle: #E2E6E4;
+    --border-strong: #CFD6D3;
+    --text-primary: #111817;
+    --text-muted: #5C6967;
+    --accent-bg: #0E5A5A;
+    --accent-hover: #0A4444;
+    --accent-fg: #FFFFFF;
+    --accent-text: #0E5A5A;
+    --accent-soft: #ECF4F3;
+    --accent-border: #C4DBDA;
+    --ecg-stroke: #0D7A5F;
+    --status-success-fg: #16794F;
+    --status-success-bg: #ECF7F1;
+    --status-success-border: #C4E6D3;
+    --status-warn-fg: #B45309;
+    --status-warn-bg: #FEF5E7;
+    --status-warn-border: #F4D7A6;
+    --status-crit-fg: #C03221;
+    --status-crit-bg: #FDF0EE;
+    --status-crit-border: #F1C5BF;
+    --focus-ring: rgba(14, 90, 90, 0.2);
+    --input-bg: #FFFFFF;
+    color-scheme: light;
   }
 
   html.dark {
-    @apply bg-navy-950 text-slate-100;
+    --bg-canvas: #0B0C0E;
+    --bg-surface: #131518;
+    --bg-recessed: #101215;
+    --bg-elevated: #1B1E23;
+    --border-subtle: #252930;
+    --border-strong: #2A2F38;
+    --text-primary: #F2F4F7;
+    --text-muted: #8B93A1;
+    --accent-bg: #F2F4F7;
+    --accent-hover: #E2E6EB;
+    --accent-fg: #0B0C0E;
+    --accent-text: #2DD4A0;
+    --accent-soft: rgba(45, 212, 160, 0.1);
+    --accent-border: rgba(45, 212, 160, 0.25);
+    --ecg-stroke: #2DD4A0;
+    --status-success-fg: #2DD4A0;
+    --status-success-bg: rgba(45, 212, 160, 0.11);
+    --status-success-border: rgba(45, 212, 160, 0.25);
+    --status-warn-fg: #F59E0B;
+    --status-warn-bg: rgba(245, 158, 11, 0.12);
+    --status-warn-border: rgba(245, 158, 11, 0.28);
+    --status-crit-fg: #F87171;
+    --status-crit-bg: rgba(248, 113, 113, 0.12);
+    --status-crit-border: rgba(248, 113, 113, 0.28);
+    --focus-ring: rgba(242, 244, 247, 0.16);
+    --input-bg: #0B0C0E;
     color-scheme: dark;
   }
 
-  html.light {
-    @apply bg-slate-50 text-slate-900;
-    color-scheme: light;
+  html {
+    @apply antialiased font-sans transition-colors duration-150;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
   }
-  
+
   * {
     @apply box-border;
   }
 
-  /* Custom Sleek Scrollbar */
+  /* Custom Restraint Scrollbar */
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
   }
-  
-  html.dark ::-webkit-scrollbar-track {
-    @apply bg-navy-950;
-  }
-  html.dark ::-webkit-scrollbar-thumb {
-    @apply bg-charcoal-700/80 rounded-full hover:bg-charcoal-600;
+
+  ::-webkit-scrollbar-track {
+    background-color: var(--bg-canvas);
   }
 
-  html.light ::-webkit-scrollbar-track {
-    @apply bg-slate-100;
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--border-strong);
+    border-radius: 9999px;
   }
-  html.light ::-webkit-scrollbar-thumb {
-    @apply bg-slate-300 rounded-full hover:bg-slate-400;
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--text-muted);
   }
 }
 
 @layer components {
-  /* Surfaces & Containers */
+  /* Surfaces & Containers — Flat with crisp 1px border */
   .card {
-    @apply rounded-xl p-5 transition-all duration-200;
-  }
-  html.dark .card {
-    @apply bg-navy-900/90 border border-charcoal-700/60 shadow-card-dark text-slate-100;
-  }
-  html.light .card {
-    @apply bg-white border border-slate-200/90 shadow-card-light text-slate-800;
+    @apply rounded-xl p-5 border transition-colors duration-150;
+    background-color: var(--bg-surface);
+    border-color: var(--border-subtle);
+    color: var(--text-primary);
   }
 
   .card-sm {
-    @apply rounded-lg p-3.5 transition-all duration-200;
-  }
-  html.dark .card-sm {
-    @apply bg-navy-900 border border-charcoal-700/70 text-slate-100;
-  }
-  html.light .card-sm {
-    @apply bg-white border border-slate-200 text-slate-800 shadow-sm;
+    @apply rounded-lg p-3.5 border transition-colors duration-150;
+    background-color: var(--bg-surface);
+    border-color: var(--border-subtle);
+    color: var(--text-primary);
   }
 
   /* Buttons */
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 bg-cyan-500 hover:bg-cyan-600 active:bg-cyan-700 text-white font-medium px-4 py-2 rounded-lg shadow-sm hover:shadow transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed select-none text-sm;
+    @apply inline-flex items-center justify-center gap-2 font-medium px-4 py-2 rounded-lg border border-transparent transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed select-none text-sm;
+    background-color: var(--accent-bg);
+    color: var(--accent-fg);
   }
-  
+  .btn-primary:hover:not(:disabled) {
+    background-color: var(--accent-hover);
+  }
+
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 font-medium px-4 py-2 rounded-lg border text-sm transition-all duration-150 disabled:opacity-50 select-none;
+    @apply inline-flex items-center justify-center gap-2 font-medium px-4 py-2 rounded-lg border text-sm transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed select-none;
+    background-color: var(--bg-surface);
+    border-color: var(--border-subtle);
+    color: var(--text-primary);
   }
   html.dark .btn-secondary {
-    @apply bg-charcoal-800/90 hover:bg-charcoal-700 border-charcoal-700 text-slate-200 hover:text-white;
+    background-color: #1B1E23;
+    border-color: #2A2F38;
   }
-  html.light .btn-secondary {
-    @apply bg-white hover:bg-slate-50 border-slate-300 text-slate-700 hover:text-slate-900 shadow-sm;
+  .btn-secondary:hover:not(:disabled) {
+    background-color: var(--bg-recessed);
+    border-color: var(--border-strong);
+  }
+  html.dark .btn-secondary:hover:not(:disabled) {
+    background-color: #23272F;
   }
 
   .btn-danger {
-    @apply inline-flex items-center justify-center gap-2 bg-rose-600 hover:bg-rose-700 text-white font-medium px-4 py-2 rounded-lg shadow-sm transition-colors duration-150 text-sm select-none;
+    @apply inline-flex items-center justify-center gap-2 font-medium px-4 py-2 rounded-lg border border-transparent text-white transition-colors duration-150 text-sm select-none disabled:opacity-50;
+    background-color: #C03221;
+  }
+  .btn-danger:hover:not(:disabled) {
+    background-color: #A42819;
   }
 
   /* Inputs & Form Elements */
   .input {
-    @apply rounded-lg px-3.5 py-2 w-full text-sm font-sans transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-cyan-500/30;
+    @apply rounded-lg px-3.5 py-2 w-full text-sm font-sans border transition-colors duration-150 focus:outline-none;
+    background-color: var(--input-bg);
+    border-color: var(--border-subtle);
+    color: var(--text-primary);
   }
-  html.dark .input {
-    @apply bg-navy-950/90 border border-charcoal-700 text-slate-100 placeholder-slate-500 focus:border-cyan-500;
+  .input::placeholder {
+    color: var(--text-muted);
+    opacity: 0.75;
   }
-  html.light .input {
-    @apply bg-white border border-slate-300 text-slate-900 placeholder-slate-400 focus:border-cyan-600 shadow-sm;
+  .input:focus {
+    border-color: var(--accent-bg);
+    box-shadow: 0 0 0 2px var(--focus-ring);
   }
 
   .label {
     @apply text-xs font-semibold uppercase tracking-wider mb-1.5 block;
-  }
-  html.dark .label {
-    @apply text-slate-400;
-  }
-  html.light .label {
-    @apply text-slate-600;
+    color: var(--text-muted);
   }
 
-  /* Status Badges */
+  /* Semantic Status Badges — Ultra-soft tinted clinical pills */
   .badge-green {
-    @apply inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium;
-  }
-  html.dark .badge-green {
-    @apply bg-emerald-500/15 text-emerald-400 border border-emerald-500/30;
-  }
-  html.light .badge-green {
-    @apply bg-emerald-50 text-emerald-700 border border-emerald-200;
+    @apply inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border;
+    background-color: var(--status-success-bg);
+    color: var(--status-success-fg);
+    border-color: var(--status-success-border);
   }
 
   .badge-red {
-    @apply inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium;
-  }
-  html.dark .badge-red {
-    @apply bg-rose-500/15 text-rose-400 border border-rose-500/30;
-  }
-  html.light .badge-red {
-    @apply bg-rose-50 text-rose-700 border border-rose-200;
+    @apply inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border;
+    background-color: var(--status-crit-bg);
+    color: var(--status-crit-fg);
+    border-color: var(--status-crit-border);
   }
 
   .badge-yellow {
-    @apply inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium;
-  }
-  html.dark .badge-yellow {
-    @apply bg-amber-500/15 text-amber-400 border border-amber-500/30;
-  }
-  html.light .badge-yellow {
-    @apply bg-amber-50 text-amber-700 border border-amber-200;
+    @apply inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border;
+    background-color: var(--status-warn-bg);
+    color: var(--status-warn-fg);
+    border-color: var(--status-warn-border);
   }
 
   .badge-blue {
-    @apply inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium;
-  }
-  html.dark .badge-blue {
-    @apply bg-cyan-500/15 text-cyan-400 border border-cyan-500/30;
-  }
-  html.light .badge-blue {
-    @apply bg-sky-50 text-sky-700 border border-sky-200;
+    @apply inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border;
+    background-color: var(--accent-soft);
+    color: var(--accent-text);
+    border-color: var(--accent-border);
   }
 
   .badge-gray {
-    @apply inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium;
-  }
-  html.dark .badge-gray {
-    @apply bg-charcoal-800 text-slate-400 border border-charcoal-700;
-  }
-  html.light .badge-gray {
-    @apply bg-slate-100 text-slate-600 border border-slate-200;
+    @apply inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border;
+    background-color: var(--bg-recessed);
+    color: var(--text-muted);
+    border-color: var(--border-subtle);
   }
 
   /* Stat Cards */
@@ -165,22 +213,18 @@
   /* Titles & Table Rows */
   .section-title {
     @apply font-semibold text-base mb-3 flex items-center gap-2;
-  }
-  html.dark .section-title {
-    @apply text-slate-100;
-  }
-  html.light .section-title {
-    @apply text-slate-800;
+    color: var(--text-primary);
   }
 
   .table-row {
     @apply border-b transition-colors duration-150;
+    border-color: var(--border-subtle);
   }
-  html.dark .table-row {
-    @apply border-charcoal-800/80 hover:bg-charcoal-850/50;
+  .table-row:hover {
+    background-color: var(--bg-recessed);
   }
-  html.light .table-row {
-    @apply border-slate-100 hover:bg-slate-50/80;
+  html.dark .table-row:hover {
+    background-color: #1B1E23;
   }
 
   /* Tabular Clinical Numbers */
@@ -189,24 +233,24 @@
     @apply font-mono font-medium tracking-tight;
   }
 
-  /* ECG Medical Paper Grid Simulation */
+  /* ECG Grid Simulation */
   .ecg-paper-grid {
     background-color: #fff9f9;
-    background-image: 
-      linear-gradient(to right, rgba(239, 68, 68, 0.15) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(239, 68, 68, 0.15) 1px, transparent 1px),
-      linear-gradient(to right, rgba(239, 68, 68, 0.35) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(239, 68, 68, 0.35) 1px, transparent 1px);
+    background-image:
+      linear-gradient(to right, rgba(192, 50, 33, 0.13) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(192, 50, 33, 0.13) 1px, transparent 1px),
+      linear-gradient(to right, rgba(192, 50, 33, 0.28) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(192, 50, 33, 0.28) 1px, transparent 1px);
     background-size: 5px 5px, 5px 5px, 25px 25px, 25px 25px;
   }
 
   .ecg-dark-grid {
-    background-color: #050811;
-    background-image: 
-      linear-gradient(to right, rgba(14, 165, 233, 0.08) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(14, 165, 233, 0.08) 1px, transparent 1px),
-      linear-gradient(to right, rgba(14, 165, 233, 0.20) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(14, 165, 233, 0.20) 1px, transparent 1px);
+    background-color: #0B0C0E;
+    background-image:
+      linear-gradient(to right, rgba(45, 212, 160, 0.06) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(45, 212, 160, 0.06) 1px, transparent 1px),
+      linear-gradient(to right, rgba(45, 212, 160, 0.16) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(45, 212, 160, 0.16) 1px, transparent 1px);
     background-size: 5px 5px, 5px 5px, 25px 25px, 25px 25px;
   }
 }

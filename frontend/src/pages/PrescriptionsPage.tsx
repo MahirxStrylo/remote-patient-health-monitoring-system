@@ -17,28 +17,28 @@ function StatusBadge({ status }: {
   switch (status) {
     case 'Pending':
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 dark:border-amber-500/30">
-          <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+        <span className="badge-yellow">
+          <span className="w-1.5 h-1.5 rounded-full bg-current" />
           Pending Delivery
         </span>
       );
     case 'Delivered':
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20 dark:border-cyan-500/30">
-          <Radio className="w-3 h-3 text-cyan-500 animate-pulse" />
-          Delivered to LCD
+        <span className="badge-blue">
+          <Radio className="w-3 h-3" />
+          Delivered to Device
         </span>
       );
     case 'Acknowledged':
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 dark:border-emerald-500/30">
+        <span className="badge-green">
           <CheckCircle className="w-3 h-3" />
           Acknowledged
         </span>
       );
     default:
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/20 dark:border-slate-500/30">
+        <span className="badge-gray">
           <Clock className="w-3 h-3" />
           {status}
         </span>
@@ -46,7 +46,7 @@ function StatusBadge({ status }: {
   }
 }
 
-// 20x4 LCD Screen Simulator Component
+// 20x4 LCD Screen Simulator Component (retained for Wokwi prototype reference)
 function LCDScreen({ page, prescription }: { page: number; prescription: Partial<Prescription> }) {
   const pad = (s: string) => s.slice(0, 20).padEnd(20, ' ');
   let l1 = '', l2 = '', l3 = '', l4 = '';
@@ -74,7 +74,7 @@ function LCDScreen({ page, prescription }: { page: number; prescription: Partial
   }
 
   return (
-    <div className="bg-[#12281b] border-4 border-[#08150d] rounded-lg p-3 font-mono text-[#3df47b] shadow-inner select-none">
+    <div className="bg-[#12281b] border-2 border-[#08150d] rounded-lg p-3 font-mono text-[#3df47b] select-none">
       <div className="text-[11px] leading-snug tracking-wider whitespace-pre">{l1}</div>
       <div className="text-[11px] leading-snug tracking-wider whitespace-pre">{l2}</div>
       <div className="text-[11px] leading-snug tracking-wider whitespace-pre">{l3}</div>
@@ -159,25 +159,25 @@ function CreatePrescriptionModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 dark:bg-black/75 flex items-center justify-center z-50 p-4 overflow-y-auto">
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 overflow-y-auto">
       <div className="card w-full max-w-3xl my-8">
-        <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-charcoal-700">
+        <div className="flex items-center justify-between pb-4 border-b border-clinical-border">
           <div>
-            <h2 className="text-slate-900 dark:text-slate-100 font-semibold text-lg flex items-center gap-2">
-              <FileText className="w-5 h-5 text-cyan-600 dark:text-cyan-400" />
+            <h2 className="text-clinical-text font-semibold text-lg flex items-center gap-2">
+              <FileText className="w-5 h-5 text-clinical-accent" />
               Issue Doctor-to-Patient Directive
             </h2>
-            <p className="text-slate-600 dark:text-slate-400 text-xs mt-0.5">
-              Dispatched remotely to the rural patient&apos;s IoT device 20x4 LCD display.
+            <p className="text-clinical-muted text-xs mt-0.5">
+              Saved to the clinical registry and queued for outbound SIM800L GSM SMS delivery.
             </p>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
+          <button onClick={onClose} className="text-clinical-muted hover:text-clinical-text p-1 rounded hover:bg-recessed">
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {error && (
-          <div className="mt-4 p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-red-600 dark:text-red-400 text-xs flex items-center gap-2">
+          <div className="mt-4 p-3 bg-clinical-critical-bg border border-[var(--status-crit-border)] rounded-lg text-clinical-critical text-xs flex items-center gap-2">
             <AlertCircle className="w-4 h-4 flex-shrink-0" />
             <span>{error}</span>
           </div>
@@ -204,9 +204,15 @@ function CreatePrescriptionModal({
 
             <div>
               <label className="label">Connected IoT Device</label>
-              <div className="input flex items-center justify-between bg-slate-50 dark:bg-charcoal-800/60 text-slate-700 dark:text-slate-300">
-                <span className="text-xs truncate">{assignedDevice ? `${assignedDevice.device_id}${assignedDevice.description ? ` (${assignedDevice.description})` : ''}` : (selectedPatient ? 'No assigned device (Unlinked)' : 'Select patient first')}</span>
-                <Radio className={`w-4 h-4 flex-shrink-0 ${assignedDevice ? 'text-emerald-500' : 'text-slate-400'}`} />
+              <div className="input flex items-center justify-between bg-recessed text-clinical-text">
+                <span className="text-xs font-mono truncate">
+                  {assignedDevice
+                    ? `${assignedDevice.device_id}${assignedDevice.description ? ` (${assignedDevice.description})` : ''}`
+                    : selectedPatient
+                    ? 'No assigned device (Unlinked)'
+                    : 'Select patient first'}
+                </span>
+                <Radio className={`w-4 h-4 flex-shrink-0 ${assignedDevice ? 'text-clinical-success' : 'text-clinical-muted'}`} />
               </div>
             </div>
           </div>
@@ -286,7 +292,7 @@ function CreatePrescriptionModal({
             <div>
               <label className="label">Follow-up Date (Optional)</label>
               <input
-                className="input"
+                className="input font-mono tabular-nums"
                 type="date"
                 value={form.follow_up_date}
                 onChange={e => setForm(f => ({ ...f, follow_up_date: e.target.value }))}
@@ -296,56 +302,56 @@ function CreatePrescriptionModal({
 
           {/* SMS Bridge Toggle & Compact Live Preview */}
           <div className="pt-2 space-y-2">
-            <label className="flex items-start gap-2.5 cursor-pointer select-none p-2.5 rounded-lg bg-cyan-500/5 border border-cyan-500/25 hover:border-cyan-500/40 transition-colors">
+            <label className="flex items-start gap-2.5 cursor-pointer select-none p-2.5 rounded-lg bg-recessed border border-clinical-border hover:border-clinical-border-strong transition-colors">
               <input
                 type="checkbox"
                 checked={sendSms}
                 onChange={e => setSendSms(e.target.checked)}
-                className="mt-0.5 rounded border-slate-300 dark:border-charcoal-600 text-cyan-600 focus:ring-cyan-500"
+                className="mt-0.5 rounded border-clinical-border text-clinical-accent"
               />
               <div className="flex-1 min-w-0">
-                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                  <MessageSquare className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
+                <span className="text-xs font-semibold text-clinical-text flex items-center gap-1.5">
+                  <MessageSquare className="w-3.5 h-3.5 text-clinical-accent" />
                   Send prescription to patient&apos;s phone via SMS (SIM800L)
                 </span>
-                <span className="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                <span className="block text-[11px] text-clinical-muted mt-0.5">
                   Queues an outbound GSM SMS through the patient&apos;s assigned ESP32 + SIM800L unit. Prescription still saves if SMS cannot be queued.
                 </span>
               </div>
             </label>
 
             {sendSms && (
-              <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-charcoal-800/50 border border-slate-200 dark:border-charcoal-700 space-y-1.5">
+              <div className="p-2.5 rounded-lg bg-recessed border border-clinical-border space-y-1.5">
                 <div className="flex items-center justify-between gap-2 text-[11px]">
-                  <span className="font-semibold text-slate-600 dark:text-slate-300">
+                  <span className="font-semibold text-clinical-muted">
                     Outbound SMS Preview
                   </span>
                   {smsPreview && (
                     <span
-                      className={`font-mono ${
+                      className={`font-mono tabular-nums ${
                         smsAnalysis.encoding === 'UNSUPPORTED' || smsAnalysis.charCount > 1600
-                          ? 'text-rose-600 dark:text-rose-400 font-semibold'
-                          : 'text-cyan-600 dark:text-cyan-400'
+                          ? 'text-clinical-critical font-semibold'
+                          : 'text-clinical-accent'
                       }`}
                     >
                       {smsAnalysis.charCount} chars · {smsAnalysis.encoding} · {smsAnalysis.segments} segment{smsAnalysis.segments === 1 ? '' : 's'}
                     </span>
                   )}
                 </div>
-                <div className="text-xs font-mono text-slate-800 dark:text-slate-200 bg-white dark:bg-navy-950/60 px-2.5 py-2 rounded border border-slate-200/80 dark:border-charcoal-700/70 break-words">
+                <div className="text-xs font-mono text-clinical-text bg-surface px-2.5 py-2 rounded border border-clinical-border break-words">
                   {smsPreview || (
-                    <span className="text-slate-400 italic">
+                    <span className="text-clinical-muted italic">
                       Enter medication and regimen fields above to preview the SMS…
                     </span>
                   )}
                 </div>
                 {smsAnalysis.encoding === 'UNSUPPORTED' && (
-                  <p className="text-[11px] text-rose-600 dark:text-rose-400">
+                  <p className="text-[11px] text-clinical-critical">
                     Contains non-BMP character ({smsAnalysis.unsupportedChar}) unsupported by SIM800L UCS-2; prescription will save without SMS.
                   </p>
                 )}
                 {selectedPatient && (!selectedPatient.phone_number || !assignedDevice || !assignedDevice.is_active) && (
-                  <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                  <p className="text-[11px] text-clinical-warning">
                     {!selectedPatient.phone_number
                       ? 'Note: Selected patient has no phone number registered — prescription will save cleanly, SMS queue will report missing phone.'
                       : 'Note: Selected patient has no active SIM800L device assigned — prescription will save cleanly, SMS queue will report missing active device.'}
@@ -358,9 +364,9 @@ function CreatePrescriptionModal({
           {/* 20x4 LCD Preview */}
           <div className="pt-2">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
-                <Monitor className="w-3.5 h-3.5 text-emerald-500" />
-                Live 20x4 LCD Display Simulation (Patient Device View)
+              <span className="text-xs font-semibold text-clinical-muted flex items-center gap-1.5">
+                <Monitor className="w-3.5 h-3.5 text-clinical-muted" />
+                Live 20x4 LCD Display Simulation (Hardware Inbox Preview)
               </span>
               <div className="flex gap-1">
                 {[1, 2, 3, 4].map(p => (
@@ -368,10 +374,10 @@ function CreatePrescriptionModal({
                     key={p}
                     type="button"
                     onClick={() => setPreviewPage(p)}
-                    className={`px-2 py-0.5 rounded text-[11px] font-mono transition-colors ${
+                    className={`px-2 py-0.5 rounded text-[11px] font-mono tabular-nums border transition-colors ${
                       previewPage === p
-                        ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/40'
-                        : 'bg-slate-100 dark:bg-charcoal-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                        ? 'bg-clinical-accent-soft text-clinical-accent border-clinical-accent-border font-semibold'
+                        : 'bg-recessed text-clinical-muted border-clinical-border hover:text-clinical-text'
                     }`}
                   >
                     Pg {p}
@@ -388,17 +394,17 @@ function CreatePrescriptionModal({
             />
           </div>
 
-          <div className="flex gap-3 pt-3 border-t border-slate-200 dark:border-charcoal-700">
+          <div className="flex gap-3 pt-3 border-t border-clinical-border">
             <button type="button" className="btn-secondary flex-1" onClick={onClose}>
               Cancel
             </button>
             <button
               type="submit"
-              className="btn-primary flex-1 flex items-center justify-center gap-2"
+              className="btn-primary flex-1"
               disabled={mutation.isPending}
             >
               <Send className="w-4 h-4" />
-              {mutation.isPending ? 'Transmitting…' : 'Transmit to Device'}
+              {mutation.isPending ? 'Dispatching…' : 'Issue Prescription'}
             </button>
           </div>
         </form>
@@ -417,118 +423,118 @@ function PrescriptionDetailModal({
   const [activePage, setActivePage] = useState<number>(1);
 
   return (
-    <div className="fixed inset-0 bg-black/60 dark:bg-black/75 flex items-center justify-center z-50 p-4 overflow-y-auto">
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 overflow-y-auto">
       <div className="card w-full max-w-2xl my-8">
-        <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-charcoal-700">
+        <div className="flex items-center justify-between pb-4 border-b border-clinical-border">
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-slate-900 dark:text-slate-100 font-semibold text-lg">Prescription #{prescription.id}</h2>
+              <h2 className="text-clinical-text font-semibold text-lg tabular-nums">Prescription #{prescription.id}</h2>
               <StatusBadge
                 status={prescription.status}
                 deliveredAt={prescription.delivered_at}
                 acknowledgedAt={prescription.acknowledged_at}
               />
             </div>
-            <p className="text-slate-600 dark:text-slate-400 text-xs mt-0.5">
-              Transmitted for Patient {prescription.patient_code || prescription.patient_id} via Device {prescription.device_code || 'Unlinked'}
+            <p className="text-clinical-muted text-xs mt-0.5 tabular-nums">
+              Issued for Patient {prescription.patient_code || prescription.patient_id} · Device {prescription.device_code || 'Unlinked'}
             </p>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
+          <button onClick={onClose} className="text-clinical-muted hover:text-clinical-text p-1 rounded hover:bg-recessed">
             <X className="w-5 h-5" />
           </button>
         </div>
 
         <div className="mt-4 space-y-4">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 dark:bg-charcoal-800/40 p-3 rounded-lg border border-slate-200 dark:border-charcoal-700">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-recessed p-3 rounded-lg border border-clinical-border">
             <div>
-              <div className="text-[11px] text-slate-500 font-medium">PATIENT</div>
-              <div className="text-xs text-slate-800 dark:text-slate-200 font-semibold mt-0.5">
+              <div className="text-[11px] text-clinical-muted font-medium">PATIENT</div>
+              <div className="text-xs text-clinical-text font-semibold mt-0.5">
                 {prescription.patient_name || prescription.patient_code || `ID ${prescription.patient_id}`}
               </div>
             </div>
             <div>
-              <div className="text-[11px] text-slate-500 font-medium">DEVICE</div>
-              <div className="text-xs text-cyan-600 dark:text-cyan-400 font-mono mt-0.5">
+              <div className="text-[11px] text-clinical-muted font-medium">DEVICE</div>
+              <div className="text-xs text-clinical-accent font-mono tabular-nums mt-0.5">
                 {prescription.device_code || 'ESP32-001'}
               </div>
             </div>
             <div>
-              <div className="text-[11px] text-slate-500 font-medium">ISSUED AT</div>
-              <div className="text-xs text-slate-700 dark:text-slate-300 mt-0.5">
+              <div className="text-[11px] text-clinical-muted font-medium">ISSUED AT</div>
+              <div className="text-xs text-clinical-text font-mono tabular-nums mt-0.5">
                 {format(new Date(prescription.created_at), 'MM/dd HH:mm')}
               </div>
             </div>
             <div>
-              <div className="text-[11px] text-slate-500 font-medium">STATUS</div>
-              <div className="text-xs font-semibold mt-0.5 text-slate-800 dark:text-slate-200">
+              <div className="text-[11px] text-clinical-muted font-medium">STATUS</div>
+              <div className="text-xs font-semibold mt-0.5 text-clinical-text">
                 {prescription.status}
               </div>
             </div>
           </div>
 
           <div className="space-y-3">
-            <div className="p-3 bg-slate-50 dark:bg-charcoal-800/20 rounded-lg border border-slate-200 dark:border-charcoal-700/60">
-              <div className="text-xs font-semibold text-cyan-600 dark:text-cyan-400 uppercase tracking-wider mb-1">Clinical Assessment</div>
-              <div className="text-slate-900 dark:text-slate-100 text-sm font-medium">{prescription.assessment}</div>
+            <div className="p-3 bg-recessed rounded-lg border border-clinical-border">
+              <div className="text-xs font-semibold text-clinical-accent uppercase tracking-wider mb-1">Clinical Assessment</div>
+              <div className="text-clinical-text text-sm font-medium">{prescription.assessment}</div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="p-3 bg-slate-50 dark:bg-charcoal-800/20 rounded-lg border border-slate-200 dark:border-charcoal-700/60">
-                <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Medication</div>
-                <div className="text-slate-900 dark:text-slate-100 text-sm">{prescription.medication}</div>
+              <div className="p-3 bg-recessed rounded-lg border border-clinical-border">
+                <div className="text-xs font-semibold text-clinical-muted uppercase tracking-wider mb-1">Medication</div>
+                <div className="text-clinical-text text-sm">{prescription.medication}</div>
               </div>
-              <div className="p-3 bg-slate-50 dark:bg-charcoal-800/20 rounded-lg border border-slate-200 dark:border-charcoal-700/60">
-                <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Dosage</div>
-                <div className="text-slate-900 dark:text-slate-100 text-sm">{prescription.dosage}</div>
+              <div className="p-3 bg-recessed rounded-lg border border-clinical-border">
+                <div className="text-xs font-semibold text-clinical-muted uppercase tracking-wider mb-1">Dosage</div>
+                <div className="text-clinical-text text-sm">{prescription.dosage}</div>
               </div>
-              <div className="p-3 bg-slate-50 dark:bg-charcoal-800/20 rounded-lg border border-slate-200 dark:border-charcoal-700/60">
-                <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Schedule</div>
-                <div className="text-slate-900 dark:text-slate-100 text-sm">{prescription.frequency} ({prescription.duration})</div>
+              <div className="p-3 bg-recessed rounded-lg border border-clinical-border">
+                <div className="text-xs font-semibold text-clinical-muted uppercase tracking-wider mb-1">Schedule</div>
+                <div className="text-clinical-text text-sm">{prescription.frequency} ({prescription.duration})</div>
               </div>
             </div>
 
             {(prescription.instructions || prescription.follow_up_date) && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {prescription.instructions && (
-                  <div className="p-3 bg-slate-50 dark:bg-charcoal-800/20 rounded-lg border border-slate-200 dark:border-charcoal-700/60">
-                    <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Instructions</div>
-                    <div className="text-slate-800 dark:text-slate-200 text-xs">{prescription.instructions}</div>
+                  <div className="p-3 bg-recessed rounded-lg border border-clinical-border">
+                    <div className="text-xs font-semibold text-clinical-muted uppercase tracking-wider mb-1">Instructions</div>
+                    <div className="text-clinical-text text-xs">{prescription.instructions}</div>
                   </div>
                 )}
                 {prescription.follow_up_date && (
-                  <div className="p-3 bg-slate-50 dark:bg-charcoal-800/20 rounded-lg border border-slate-200 dark:border-charcoal-700/60">
-                    <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Follow-up Date</div>
-                    <div className="text-slate-800 dark:text-slate-200 text-xs font-mono">{prescription.follow_up_date}</div>
+                  <div className="p-3 bg-recessed rounded-lg border border-clinical-border">
+                    <div className="text-xs font-semibold text-clinical-muted uppercase tracking-wider mb-1">Follow-up Date</div>
+                    <div className="text-clinical-text text-xs font-mono tabular-nums">{prescription.follow_up_date}</div>
                   </div>
                 )}
               </div>
             )}
           </div>
 
-          <div className="p-3 bg-slate-50 dark:bg-charcoal-800/30 rounded-lg border border-slate-200 dark:border-charcoal-700">
-            <div className="text-xs font-semibold text-slate-500 mb-2 uppercase">Telemetry Timeline</div>
-            <div className="space-y-2 text-xs">
-              <div className="flex items-center justify-between text-slate-700 dark:text-slate-300">
+          <div className="p-3 bg-recessed rounded-lg border border-clinical-border">
+            <div className="text-xs font-semibold text-clinical-muted mb-2 uppercase">Telemetry Timeline</div>
+            <div className="space-y-2 text-xs tabular-nums">
+              <div className="flex items-center justify-between text-clinical-text">
                 <span>1. Issued by Doctor:</span>
-                <span className="font-mono text-slate-500">{format(new Date(prescription.created_at), 'yyyy-MM-dd HH:mm:ss')}</span>
+                <span className="font-mono text-clinical-muted">{format(new Date(prescription.created_at), 'yyyy-MM-dd HH:mm:ss')}</span>
               </div>
-              <div className="flex items-center justify-between text-slate-700 dark:text-slate-300">
-                <span>2. Delivered to Device LCD:</span>
+              <div className="flex items-center justify-between text-clinical-text">
+                <span>2. Delivered to Device Inbox:</span>
                 <span className="font-mono">
                   {prescription.delivered_at ? (
-                    <span className="text-cyan-600 dark:text-cyan-400 font-semibold">{format(new Date(prescription.delivered_at), 'yyyy-MM-dd HH:mm:ss')}</span>
+                    <span className="text-clinical-accent font-semibold">{format(new Date(prescription.delivered_at), 'yyyy-MM-dd HH:mm:ss')}</span>
                   ) : (
-                    <span className="text-amber-600 dark:text-amber-400 italic">Awaiting device poll…</span>
+                    <span className="text-clinical-warning italic">Awaiting device poll…</span>
                   )}
                 </span>
               </div>
-              <div className="flex items-center justify-between text-slate-700 dark:text-slate-300">
-                <span>3. Patient Confirmed (Hardware Button):</span>
+              <div className="flex items-center justify-between text-clinical-text">
+                <span>3. Patient Confirmed (Hardware):</span>
                 <span className="font-mono">
                   {prescription.acknowledged_at ? (
-                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold">{format(new Date(prescription.acknowledged_at), 'yyyy-MM-dd HH:mm:ss')}</span>
+                    <span className="text-clinical-success font-semibold">{format(new Date(prescription.acknowledged_at), 'yyyy-MM-dd HH:mm:ss')}</span>
                   ) : (
-                    <span className="text-slate-400 dark:text-slate-500 italic">Pending patient confirmation…</span>
+                    <span className="text-clinical-muted italic">Pending confirmation…</span>
                   )}
                 </span>
               </div>
@@ -537,19 +543,19 @@ function PrescriptionDetailModal({
 
           <div>
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
-                <Monitor className="w-3.5 h-3.5 text-emerald-500" />
-                20x4 LCD Display Simulator (Patient View)
+              <span className="text-xs font-semibold text-clinical-muted flex items-center gap-1.5">
+                <Monitor className="w-3.5 h-3.5" />
+                20x4 LCD Display Simulator
               </span>
               <div className="flex gap-1">
                 {[1, 2, 3, 4].map(p => (
                   <button
                     key={p}
                     onClick={() => setActivePage(p)}
-                    className={`px-2.5 py-0.5 rounded text-[11px] font-mono transition-colors ${
+                    className={`px-2.5 py-0.5 rounded text-[11px] font-mono tabular-nums border transition-colors ${
                       activePage === p
-                        ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/40'
-                        : 'bg-slate-100 dark:bg-charcoal-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                        ? 'bg-clinical-accent-soft text-clinical-accent border-clinical-accent-border font-semibold'
+                        : 'bg-recessed text-clinical-muted border-clinical-border hover:text-clinical-text'
                     }`}
                   >
                     Page {p}
@@ -644,14 +650,14 @@ export default function PrescriptionsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-clinical-border">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2.5">
-            <FileText className="w-6 h-6 text-cyan-600 dark:text-cyan-400" />
+          <h1 className="text-xl font-bold text-clinical-text flex items-center gap-2">
+            <FileText className="w-5 h-5 text-clinical-muted" />
             Doctor-to-Patient Prescriptions
           </h1>
-          <p className="text-slate-600 dark:text-slate-400 text-sm mt-1">
-            Issue remote clinical directives delivered directly to the patient&apos;s IoT device LCD screen with hardware confirmation.
+          <p className="text-clinical-muted text-xs mt-0.5">
+            Issue clinical directives and automatically dispatch concise medication instructions via SIM800L GSM SMS.
           </p>
         </div>
         <button
@@ -668,10 +674,10 @@ export default function PrescriptionsPage() {
           role="status"
           className={`p-3.5 rounded-lg border flex items-start justify-between gap-3 text-xs ${
             dispatchToast.variant === 'success'
-              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+              ? 'bg-clinical-success-bg border-[var(--status-success-border)] text-clinical-success'
               : dispatchToast.variant === 'warning'
-              ? 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300'
-              : 'bg-cyan-500/10 border-cyan-500/30 text-cyan-700 dark:text-cyan-300'
+              ? 'bg-clinical-warning-bg border-[var(--status-warn-border)] text-clinical-warning'
+              : 'bg-clinical-accent-soft border-clinical-accent-border text-clinical-accent'
           }`}
         >
           <div className="flex items-start gap-2.5">
@@ -700,37 +706,38 @@ export default function PrescriptionsPage() {
         </div>
       )}
 
+      {/* KPI Row — Restrained clinical surface with clean counts */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="stat-card">
-          <div className="text-slate-500 text-xs font-medium">Total Issued</div>
-          <div className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">{stats.total}</div>
+          <div className="text-clinical-muted text-xs font-medium uppercase tracking-wider">Total Issued</div>
+          <div className="text-2xl font-semibold text-clinical-text font-mono tabular-nums mt-2">{stats.total}</div>
         </div>
-        <div className="stat-card border-amber-500/20 bg-amber-500/10">
-          <div className="text-amber-600 dark:text-amber-400 text-xs font-medium flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-            Pending Delivery
+        <div className="stat-card">
+          <div className="text-clinical-muted text-xs font-medium uppercase tracking-wider flex items-center justify-between">
+            <span>Pending Delivery</span>
+            <span className="w-2 h-2 rounded-full bg-clinical-warning" />
           </div>
-          <div className="text-2xl font-bold text-amber-700 dark:text-amber-300 mt-1">{stats.pending}</div>
+          <div className="text-2xl font-semibold text-clinical-text font-mono tabular-nums mt-2">{stats.pending}</div>
         </div>
-        <div className="stat-card border-cyan-500/20 bg-cyan-500/10">
-          <div className="text-cyan-600 dark:text-cyan-400 text-xs font-medium flex items-center gap-1.5">
-            <Radio className="w-3.5 h-3.5 text-cyan-500" />
-            Delivered to LCD
+        <div className="stat-card">
+          <div className="text-clinical-muted text-xs font-medium uppercase tracking-wider flex items-center justify-between">
+            <span>Delivered</span>
+            <span className="w-2 h-2 rounded-full bg-clinical-accent" />
           </div>
-          <div className="text-2xl font-bold text-cyan-700 dark:text-cyan-300 mt-1">{stats.delivered}</div>
+          <div className="text-2xl font-semibold text-clinical-text font-mono tabular-nums mt-2">{stats.delivered}</div>
         </div>
-        <div className="stat-card border-emerald-500/20 bg-emerald-500/10">
-          <div className="text-emerald-600 dark:text-emerald-400 text-xs font-medium flex items-center gap-1.5">
-            <CheckCircle className="w-3.5 h-3.5 text-emerald-500" />
-            Patient Acknowledged
+        <div className="stat-card">
+          <div className="text-clinical-muted text-xs font-medium uppercase tracking-wider flex items-center justify-between">
+            <span>Acknowledged</span>
+            <span className="w-2 h-2 rounded-full bg-clinical-success" />
           </div>
-          <div className="text-2xl font-bold text-emerald-700 dark:text-emerald-300 mt-1">{stats.acknowledged}</div>
+          <div className="text-2xl font-semibold text-clinical-text font-mono tabular-nums mt-2">{stats.acknowledged}</div>
         </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-50 dark:bg-navy-900/60 p-3 rounded-lg border border-slate-200 dark:border-charcoal-700">
+      <div className="card p-3 flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="relative w-full sm:w-72">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+          <Search className="w-4 h-4 text-clinical-muted absolute left-3 top-2.5" />
           <input
             className="input pl-9 py-1.5 text-xs"
             placeholder="Search patient, medication, diagnosis…"
@@ -744,10 +751,10 @@ export default function PrescriptionsPage() {
             <button
               key={status}
               onClick={() => setStatusFilter(status)}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+              className={`px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
                 statusFilter === status
-                  ? 'bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 border border-cyan-500/40'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-charcoal-800'
+                  ? 'bg-clinical-accent-soft text-clinical-accent border-clinical-accent-border font-semibold'
+                  : 'border-transparent text-clinical-muted hover:text-clinical-text hover:bg-recessed'
               }`}
             >
               {status}
@@ -758,60 +765,60 @@ export default function PrescriptionsPage() {
 
       <div className="card overflow-hidden p-0">
         {isLoading ? (
-          <div className="text-center py-12 text-slate-500 text-sm">
-            <Clock className="w-5 h-5 animate-spin mx-auto mb-2 text-cyan-500" />
+          <div className="text-center py-12 text-clinical-muted text-xs">
+            <Clock className="w-5 h-5 animate-spin mx-auto mb-2 text-clinical-accent" />
             Loading prescriptions…
           </div>
         ) : filteredPrescriptions.length === 0 ? (
-          <div className="text-center py-12 text-slate-500 text-sm">
+          <div className="text-center py-12 text-clinical-muted text-xs">
             No prescriptions found. Click &quot;Issue Prescription&quot; to send clinical directives.
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-xs">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-charcoal-700 text-left bg-slate-100/70 dark:bg-navy-950/60">
-                  <th className="py-3 px-4 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">ID / Date</th>
-                  <th className="py-3 px-4 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Patient</th>
-                  <th className="py-3 px-4 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Device</th>
-                  <th className="py-3 px-4 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Assessment</th>
-                  <th className="py-3 px-4 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Medication & Regimen</th>
-                  <th className="py-3 px-4 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Status</th>
-                  <th className="py-3 px-4 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase text-right">Action</th>
+                <tr className="border-b border-clinical-border text-left bg-recessed text-clinical-muted">
+                  <th className="py-3 px-4 font-semibold uppercase tracking-wider">ID / Date</th>
+                  <th className="py-3 px-4 font-semibold uppercase tracking-wider">Patient</th>
+                  <th className="py-3 px-4 font-semibold uppercase tracking-wider">Device</th>
+                  <th className="py-3 px-4 font-semibold uppercase tracking-wider">Assessment</th>
+                  <th className="py-3 px-4 font-semibold uppercase tracking-wider">Medication &amp; Regimen</th>
+                  <th className="py-3 px-4 font-semibold uppercase tracking-wider">Status</th>
+                  <th className="py-3 px-4 font-semibold uppercase tracking-wider text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-charcoal-800">
+              <tbody className="divide-y divide-clinical-border">
                 {filteredPrescriptions.map(p => (
-                  <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-charcoal-800/40 transition-colors">
-                    <td className="py-3 px-4">
-                      <div className="font-mono text-xs text-slate-800 dark:text-slate-300 font-semibold">#{p.id}</div>
-                      <div className="text-[11px] text-slate-500">
+                  <tr key={p.id} className="table-row">
+                    <td className="py-3 px-4 tabular-nums">
+                      <div className="font-mono text-xs text-clinical-text font-semibold">#{p.id}</div>
+                      <div className="text-[11px] text-clinical-muted font-mono">
                         {format(new Date(p.created_at), 'MM/dd HH:mm')}
                       </div>
                     </td>
                     <td className="py-3 px-4">
-                      <div className="text-xs font-semibold text-slate-900 dark:text-slate-200">
+                      <div className="text-xs font-semibold text-clinical-text">
                         {p.patient_name || p.patient_code || `P${p.patient_id}`}
                       </div>
-                      <div className="text-[11px] text-slate-500 font-mono">
+                      <div className="text-[11px] text-clinical-muted font-mono tabular-nums">
                         {p.patient_code}
                       </div>
                     </td>
                     <td className="py-3 px-4">
-                      <span className="font-mono text-xs text-cyan-600 dark:text-cyan-400">
+                      <span className="font-mono tabular-nums text-xs text-clinical-accent">
                         {p.device_code || 'ESP32-001'}
                       </span>
                     </td>
                     <td className="py-3 px-4">
-                      <div className="text-xs text-slate-900 dark:text-slate-200 font-medium max-w-[200px] truncate" title={p.assessment}>
+                      <div className="text-xs text-clinical-text font-medium max-w-[200px] truncate" title={p.assessment}>
                         {p.assessment}
                       </div>
                     </td>
                     <td className="py-3 px-4">
-                      <div className="text-xs text-slate-900 dark:text-slate-200 font-medium">
+                      <div className="text-xs text-clinical-text font-medium">
                         {p.medication}
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      <div className="text-[11px] text-clinical-muted tabular-nums">
                         {p.dosage} · {p.frequency} ({p.duration})
                       </div>
                     </td>
@@ -822,7 +829,7 @@ export default function PrescriptionsPage() {
                         acknowledgedAt={p.acknowledged_at}
                       />
                       {p.acknowledged_at && (
-                        <div className="text-[10px] text-emerald-600 dark:text-emerald-400/80 font-mono mt-0.5">
+                        <div className="text-[10px] text-clinical-success font-mono tabular-nums mt-0.5">
                           Ack: {format(new Date(p.acknowledged_at), 'HH:mm:ss')}
                         </div>
                       )}
@@ -830,10 +837,10 @@ export default function PrescriptionsPage() {
                     <td className="py-3 px-4 text-right">
                       <button
                         onClick={() => setSelectedPrescription(p)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded bg-slate-100 dark:bg-charcoal-700/60 hover:bg-cyan-500/20 text-slate-700 dark:text-slate-300 hover:text-cyan-600 dark:hover:text-cyan-300 border border-slate-300 dark:border-charcoal-600 transition-colors"
+                        className="btn-secondary inline-flex items-center gap-1.5 px-2.5 py-1 text-xs"
                       >
                         <Eye className="w-3.5 h-3.5" />
-                        View & LCD
+                        Details
                       </button>
                     </td>
                   </tr>

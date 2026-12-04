@@ -13,6 +13,7 @@ import type {
   MessageStatus,
 } from '../types';
 import { format, formatDistanceToNow } from 'date-fns';
+import { analyzeSmsComposer } from '../utils/sms';
 
 function generateIdempotencyKey(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -21,70 +22,12 @@ function generateIdempotencyKey(): string {
   return `doc-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-const GSM7_BASIC_SET = new Set(
-  Array.from(
-    "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞ\x1bÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNO" +
-    "PQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà"
-  )
-);
-const GSM7_EXT_SET = new Set(Array.from("\f^{}\\[~]|€"));
-
-function analyzeSmsComposer(text: string): {
-  encoding: 'GSM7' | 'UCS2' | 'UNSUPPORTED';
-  charCount: number;
-  units: number;
-  segments: number;
-  unsupportedChar?: string;
-} {
-  if (!text) {
-    return { encoding: 'GSM7', charCount: 0, units: 0, segments: 0 };
-  }
-  const chars = Array.from(text);
-  for (const ch of chars) {
-    const cp = ch.codePointAt(0) ?? 0;
-    if (cp > 0xffff || (cp >= 0xd800 && cp <= 0xdfff)) {
-      return {
-        encoding: 'UNSUPPORTED',
-        charCount: text.length,
-        units: text.length,
-        segments: 0,
-        unsupportedChar: `U+${cp.toString(16).toUpperCase()}`,
-      };
-    }
-  }
-  const costs: number[] = chars.map((ch) =>
-    GSM7_BASIC_SET.has(ch) && ch !== '\x1b' ? 1 : GSM7_EXT_SET.has(ch) ? 2 : 0
-  );
-  const isPureGsm7 = costs.every((c) => c > 0);
-  if (isPureGsm7) {
-    const totalSeptets = costs.reduce<number>((s, c) => s + c, 0);
-    if (totalSeptets <= 160) {
-      return { encoding: 'GSM7', charCount: chars.length, units: totalSeptets, segments: 1 };
-    }
-    let segs = 0;
-    let cur = 0;
-    for (const c of costs) {
-      if (cur + c > 153) {
-        segs += 1;
-        cur = c;
-      } else {
-        cur += c;
-      }
-    }
-    if (cur > 0) segs += 1;
-    return { encoding: 'GSM7', charCount: chars.length, units: totalSeptets, segments: segs };
-  }
-  const ucs2Units = text.length;
-  const segs = ucs2Units <= 70 ? 1 : Math.ceil(ucs2Units / 67);
-  return { encoding: 'UCS2', charCount: chars.length, units: ucs2Units, segments: segs };
-}
-
 function MessageStatusBadge({ message }: { message: PatientMessage }) {
   const s: MessageStatus = message.status;
   switch (s) {
     case 'PENDING':
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30">
+        <span className="badge-yellow text-[11px]">
           <Clock className="w-3 h-3" />
           Pending Device Poll
         </span>
@@ -92,7 +35,7 @@ function MessageStatusBadge({ message }: { message: PatientMessage }) {
     case 'PARTIAL_RETRY':
       return (
         <span
-          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/30"
+          className="badge-yellow text-[11px] tabular-nums"
           title="Previously accepted segments remain locked; ESP32 will only transmit remaining eligible segments."
         >
           <RotateCw className="w-3 h-3" />
@@ -101,22 +44,22 @@ function MessageStatusBadge({ message }: { message: PatientMessage }) {
       );
     case 'QUEUED':
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-sky-500/15 text-sky-600 dark:text-sky-300 border border-sky-500/30">
+        <span className="badge-blue text-[11px]">
           <Cpu className="w-3 h-3" />
           Queued on ESP32
         </span>
       );
     case 'SENT_TO_MODEM':
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/30">
-          <Radio className="w-3 h-3 animate-pulse" />
+        <span className="badge-blue text-[11px]">
+          <Radio className="w-3 h-3" />
           Sent to SIM800L Modem
         </span>
       );
     case 'NETWORK_ACCEPTED':
       return (
         <span
-          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border border-cyan-500/30"
+          className="badge-blue text-[11px]"
           title="Accepted by GSM carrier (+CMGS). Waiting for actual delivery report (+CDS); not marked Delivered."
         >
           <Check className="w-3 h-3" />
@@ -126,7 +69,7 @@ function MessageStatusBadge({ message }: { message: PatientMessage }) {
     case 'DELIVERED':
       return (
         <span
-          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
+          className="badge-green text-[11px]"
           title="Confirmed delivered by GSM delivery report (+CDS)"
         >
           <CheckCheck className="w-3 h-3" />
@@ -136,7 +79,7 @@ function MessageStatusBadge({ message }: { message: PatientMessage }) {
     case 'DELIVERY_UNCERTAIN':
       return (
         <span
-          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-orange-500/15 text-orange-700 dark:text-orange-300 border border-orange-500/30"
+          className="badge-yellow text-[11px]"
           title="Power or GPRS link lost after AT+CMGS submission; carrier acceptance unknown. Not auto-resent to prevent duplicate SMS."
         >
           <HelpCircle className="w-3 h-3" />
@@ -145,21 +88,21 @@ function MessageStatusBadge({ message }: { message: PatientMessage }) {
       );
     case 'FAILED':
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-rose-500/15 text-rose-600 dark:text-rose-300 border border-rose-500/30">
+        <span className="badge-red text-[11px]">
           <AlertTriangle className="w-3 h-3" />
           Transmission Failed
         </span>
       );
     case 'RECEIVED':
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/40">
-          <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+        <span className="badge-yellow text-[11px] font-semibold">
+          <span className="w-1.5 h-1.5 rounded-full bg-current" />
           Unread · Needs Review
         </span>
       );
     case 'READ_BY_DOCTOR':
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+        <span className="badge-green text-[11px]">
           <Eye className="w-3 h-3" />
           Reviewed by Doctor
         </span>
@@ -197,28 +140,28 @@ function EditPatientPhoneModal({
   });
 
   return (
-    <div className="fixed inset-0 bg-black/65 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="card w-full max-w-md shadow-2xl">
-        <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-200 dark:border-charcoal-700">
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+      <div className="card w-full max-w-md">
+        <div className="flex items-center justify-between pb-3 mb-4 border-b border-clinical-border">
           <div>
-            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <Phone className="w-4 h-4 text-cyan-500" />
+            <h2 className="text-base font-semibold text-clinical-text flex items-center gap-2">
+              <Phone className="w-4 h-4 text-clinical-accent" />
               Patient Registered Phone
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-clinical-muted mt-0.5 tabular-nums">
               {patient.full_name} ({patient.patient_id})
             </p>
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+            className="p-1 rounded-lg text-clinical-muted hover:text-clinical-text hover:bg-recessed"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {error && (
-          <div className="mb-3 p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-500">
+          <div className="mb-3 p-2.5 rounded-lg bg-clinical-critical-bg border border-[var(--status-crit-border)] text-xs text-clinical-critical">
             {error}
           </div>
         )}
@@ -233,12 +176,12 @@ function EditPatientPhoneModal({
           <div>
             <label className="label">Mobile Number for SIM800L SMS</label>
             <input
-              className="input font-mono"
+              className="input font-mono tabular-nums"
               placeholder="e.g. +8801712345678"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
             />
-            <span className="text-[11px] text-slate-500 mt-1 block">
+            <span className="text-[11px] text-clinical-muted mt-1 block">
               Used as default recipient when sending SMS directives via SIM800L.
             </span>
           </div>
@@ -331,50 +274,50 @@ function VerifyPhoneModal({
   });
 
   return (
-    <div className="fixed inset-0 bg-black/65 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="card w-full max-w-lg shadow-2xl space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-charcoal-700">
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+      <div className="card w-full max-w-lg space-y-4">
+        <div className="flex items-center justify-between pb-3 border-b border-clinical-border">
           <div>
-            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-emerald-500" />
+            <h2 className="text-base font-semibold text-clinical-text flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-clinical-success" />
               Patient Phone Registration &amp; Verification
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-clinical-muted mt-0.5 tabular-nums">
               {patient.full_name} ({patient.patient_id}) ·{' '}
               <span className="font-mono">{patient.phone_number || 'Unregistered'}</span>
             </p>
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+            className="p-1 rounded-lg text-clinical-muted hover:text-clinical-text hover:bg-recessed"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-2.5 rounded-lg bg-slate-100 dark:bg-navy-950/70 border border-slate-200 dark:border-charcoal-700 text-[11px] text-slate-600 dark:text-slate-400">
-          <strong>Security Policy:</strong> Verification confirms SMS routing reachability for this registered number.
+        <div className="p-2.5 rounded-lg bg-recessed border border-clinical-border text-[11px] text-clinical-muted">
+          <strong className="text-clinical-text">Security Policy:</strong> Verification confirms SMS routing reachability for this registered number.
           Incoming GSM Caller ID is always recorded as advisory clinical metadata and is never treated as strong cryptographic authentication.
         </div>
 
         {error && (
-          <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-500">
+          <div className="p-2.5 rounded-lg bg-clinical-critical-bg border border-[var(--status-crit-border)] text-xs text-clinical-critical">
             {error}
           </div>
         )}
 
         {feedback && (
-          <div className="p-2.5 rounded-lg bg-cyan-500/10 border border-cyan-500/30 text-xs text-cyan-700 dark:text-cyan-300">
+          <div className="p-2.5 rounded-lg bg-clinical-accent-soft border border-clinical-accent-border text-xs text-clinical-accent">
             {feedback}
           </div>
         )}
 
         <div className="space-y-3">
-          <div className="p-3 rounded-lg border border-slate-200 dark:border-charcoal-700 space-y-2">
-            <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+          <div className="p-3 rounded-lg border border-clinical-border space-y-2">
+            <div className="text-xs font-semibold text-clinical-text">
               Option 1: In-Clinic / Callback Verification
             </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="text-[11px] text-clinical-muted">
               Use when clinician directly confirmed ownership of the handset in person or by voice call.
             </p>
             <button
@@ -388,9 +331,9 @@ function VerifyPhoneModal({
             </button>
           </div>
 
-          <div className="p-3 rounded-lg border border-slate-200 dark:border-charcoal-700 space-y-2.5">
+          <div className="p-3 rounded-lg border border-clinical-border space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+              <div className="text-xs font-semibold text-clinical-text">
                 Option 2: 6-Digit SMS OTP Challenge (via SIM800L)
               </div>
               <button
@@ -402,7 +345,7 @@ function VerifyPhoneModal({
                 {requestChallengeMutation.isPending ? 'Queuing SMS…' : 'Send Verification SMS'}
               </button>
             </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="text-[11px] text-clinical-muted">
               Queues an OTP via SIM800L. Patient may reply <span className="font-mono">VERIFY &lt;CODE&gt;</span> by SMS or read the 6-digit code below:
             </p>
             <form
@@ -413,7 +356,7 @@ function VerifyPhoneModal({
               className="flex gap-2"
             >
               <input
-                className="input font-mono text-xs flex-1"
+                className="input font-mono tabular-nums text-xs flex-1"
                 placeholder="Enter 6-digit OTP code"
                 value={otpCode}
                 maxLength={12}
@@ -430,18 +373,18 @@ function VerifyPhoneModal({
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-charcoal-700">
+        <div className="flex items-center justify-between gap-2 pt-2 border-t border-clinical-border">
           {patient.phone_verified ? (
             <button
               type="button"
               onClick={() => unverifyMutation.mutate()}
               disabled={unverifyMutation.isPending}
-              className="text-xs text-rose-500 hover:underline"
+              className="text-xs text-clinical-critical hover:underline"
             >
               Revoke Phone Verification
             </button>
           ) : (
-            <span className="text-[11px] text-slate-400">
+            <span className="text-[11px] text-clinical-muted">
               Changing phone number automatically resets verification.
             </span>
           )}
@@ -626,21 +569,21 @@ export default function PatientCommunicationPage() {
   return (
     <div className="space-y-4 max-w-7xl h-full flex flex-col">
       {/* Page Title Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-charcoal-700/60 flex-shrink-0">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-clinical-border flex-shrink-0">
         <div>
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <MessageSquare className="w-5 h-5 text-cyan-500" />
-              PATIENT COMMUNICATION
+            <h1 className="text-xl font-bold tracking-tight text-clinical-text flex items-center gap-2">
+              <MessageSquare className="w-5 h-5 text-clinical-muted" />
+              Patient Communication
             </h1>
             {totalUnreadGlobal > 0 && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/40">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+              <span className="badge-yellow font-semibold tabular-nums">
+                <span className="w-1.5 h-1.5 rounded-full bg-current" />
                 {totalUnreadGlobal} Unread Incoming SMS
               </span>
             )}
           </div>
-          <p className="text-slate-600 dark:text-slate-400 text-xs mt-0.5">
+          <p className="text-clinical-muted text-xs mt-0.5">
             Bidirectional rural GSM SMS messaging relayed via ESP32 + SIM800L GPRS telemetry nodes
           </p>
         </div>
@@ -652,7 +595,7 @@ export default function PatientCommunicationPage() {
           }}
           className="btn-secondary text-xs self-start sm:self-auto"
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${msgsFetching ? 'animate-spin text-cyan-500' : ''}`} />
+          <RefreshCw className={`w-3.5 h-3.5 ${msgsFetching ? 'animate-spin text-clinical-accent' : ''}`} />
           Sync Messages
         </button>
       </div>
@@ -661,14 +604,14 @@ export default function PatientCommunicationPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1 min-h-[600px]">
         {/* Left Sidebar: Patient Directory */}
         <div className="lg:col-span-4 card p-0 flex flex-col overflow-hidden max-h-[720px]">
-          <div className="p-3.5 border-b border-slate-200 dark:border-charcoal-700/60 space-y-2.5">
+          <div className="p-3.5 border-b border-clinical-border bg-recessed space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <span className="text-xs font-semibold uppercase tracking-wider text-clinical-muted tabular-nums">
                 Patient Directory ({conversations?.length ?? 0})
               </span>
             </div>
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-clinical-muted absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 className="input pl-8 py-1.5 text-xs"
                 placeholder="Search name, ID, or phone…"
@@ -678,15 +621,15 @@ export default function PatientCommunicationPage() {
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto divide-y divide-slate-200 dark:divide-charcoal-800/70">
+          <div className="flex-1 overflow-y-auto divide-y divide-clinical-border">
             {convLoading ? (
-              <div className="text-center py-12 text-xs text-slate-500">
+              <div className="text-center py-12 text-xs text-clinical-muted">
                 Loading patient conversations…
               </div>
             ) : !conversations?.length ? (
               <div className="text-center py-12 px-4 space-y-2">
-                <User className="w-8 h-8 text-slate-400 mx-auto" />
-                <div className="text-xs text-slate-500">
+                <User className="w-8 h-8 text-clinical-muted mx-auto" />
+                <div className="text-xs text-clinical-muted">
                   {search ? 'No matching patients found.' : 'No registered patients yet.'}
                 </div>
                 {!search && (
@@ -703,32 +646,30 @@ export default function PatientCommunicationPage() {
                     key={c.patient_id}
                     type="button"
                     onClick={() => selectPatient(c.patient_id)}
-                    className={`w-full text-left p-3.5 transition-colors flex flex-col gap-1.5 ${isSelected
-                      ? 'bg-cyan-500/10 dark:bg-cyan-500/15 border-l-4 border-l-cyan-500'
-                      : 'hover:bg-slate-50 dark:hover:bg-charcoal-800/40 border-l-4 border-l-transparent'
-                      }`}
+                    className={`w-full text-left p-3.5 transition-colors flex flex-col gap-1.5 border-l-4 ${
+                      isSelected
+                        ? 'bg-recessed dark:bg-elevated border-l-[var(--accent-text)]'
+                        : 'hover:bg-recessed/60 dark:hover:bg-elevated/50 border-l-transparent'
+                    }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="font-semibold text-xs text-slate-900 dark:text-slate-100 truncate">
+                          <span className="font-semibold text-xs text-clinical-text truncate">
                             {c.full_name}
                           </span>
-                          <span className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border border-cyan-500/30">
+                          <span className="font-mono tabular-nums text-[10px] px-1.5 py-0.2 rounded bg-clinical-accent-soft text-clinical-accent border border-clinical-accent-border">
                             {c.patient_id}
                           </span>
                         </div>
-                        <div className="flex items-center gap-2 mt-1 text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                        <div className="flex items-center gap-2 mt-1 text-[11px] text-clinical-muted font-mono tabular-nums">
                           <span className="inline-flex items-center gap-1 truncate">
-                            <Phone className="w-3 h-3 text-slate-400" />
+                            <Phone className="w-3 h-3 text-clinical-muted" />
                             {c.phone_number || 'No phone set'}
                           </span>
                           {c.phone_number && (
                             <span
-                              className={`font-sans text-[10px] px-1.5 rounded ${c.phone_verified
-                                ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                                : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                                }`}
+                              className={`font-sans text-[10px] py-0 ${c.phone_verified ? 'badge-green' : 'badge-yellow'}`}
                             >
                               {c.phone_verified ? 'Verified' : 'Unverified'}
                             </span>
@@ -738,12 +679,12 @@ export default function PatientCommunicationPage() {
 
                       <div className="flex flex-col items-end gap-1 flex-shrink-0">
                         {c.unread_count > 0 && (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white shadow-sm">
+                          <span className="badge-yellow text-[10px] font-semibold py-0 px-2 tabular-nums">
                             {c.unread_count} new
                           </span>
                         )}
                         {c.last_message_at && (
-                          <span className="text-[10px] text-slate-400">
+                          <span className="text-[10px] text-clinical-muted tabular-nums">
                             {formatDistanceToNow(new Date(c.last_message_at), { addSuffix: true })}
                           </span>
                         )}
@@ -751,26 +692,25 @@ export default function PatientCommunicationPage() {
                     </div>
 
                     <div className="flex items-center justify-between gap-2 text-[11px]">
-                      <span className="inline-flex items-center gap-1 font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                      <span className="inline-flex items-center gap-1 font-mono tabular-nums text-[10px] text-clinical-muted">
                         <Radio
-                          className={`w-3 h-3 ${c.device_is_active ? 'text-emerald-500' : 'text-slate-400'
-                            }`}
+                          className={`w-3 h-3 ${c.device_is_active ? 'text-clinical-success' : 'text-clinical-muted'}`}
                         />
                         {c.device_id ? `${c.device_id}${c.sim_phone_number ? ` · ${c.sim_phone_number}` : ''}` : 'No Device Linked'}
                       </span>
                       {c.failed_outgoing_count > 0 && (
-                        <span className="text-[10px] font-semibold text-rose-500">
+                        <span className="text-[10px] font-semibold text-clinical-critical tabular-nums">
                           {c.failed_outgoing_count} failed
                         </span>
                       )}
                     </div>
 
                     {c.last_message_body && (
-                      <div className="text-[11px] text-slate-600 dark:text-slate-400 truncate pt-0.5 flex items-center gap-1">
+                      <div className="text-[11px] text-clinical-muted truncate pt-0.5 flex items-center gap-1">
                         {c.last_message_direction === 'INCOMING' ? (
-                          <ArrowDownLeft className="w-3 h-3 text-emerald-500 flex-shrink-0" />
+                          <ArrowDownLeft className="w-3 h-3 text-clinical-success flex-shrink-0" />
                         ) : (
-                          <ArrowUpRight className="w-3 h-3 text-cyan-500 flex-shrink-0" />
+                          <ArrowUpRight className="w-3 h-3 text-clinical-accent flex-shrink-0" />
                         )}
                         <span className="truncate">{c.last_message_body}</span>
                       </div>
@@ -786,50 +726,47 @@ export default function PatientCommunicationPage() {
         <div className="lg:col-span-8 card p-0 flex flex-col overflow-hidden max-h-[720px]">
           {!selectedPatient ? (
             <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
-              <MessageSquare className="w-10 h-10 text-slate-400 mb-3" />
-              <div className="text-sm font-medium text-slate-700 dark:text-slate-300">
+              <MessageSquare className="w-10 h-10 text-clinical-muted mb-3" />
+              <div className="text-sm font-medium text-clinical-text">
                 Select a patient to view SMS communication history
               </div>
-              <p className="text-xs text-slate-500 mt-1 max-w-sm">
+              <p className="text-xs text-clinical-muted mt-1 max-w-sm">
                 Messages are relayed securely between the FastAPI server and the patient&apos;s SIM800L GSM modem over authenticated GPRS.
               </p>
             </div>
           ) : (
             <>
               {/* Conversation Header */}
-              <div className="p-4 border-b border-slate-200 dark:border-charcoal-700/60 bg-slate-50/80 dark:bg-navy-950/50 space-y-3 flex-shrink-0">
+              <div className="p-4 border-b border-clinical-border bg-recessed space-y-3 flex-shrink-0">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <Link
                         to={`/patients/${selectedPatient.patient_id}`}
-                        className="text-base font-bold text-slate-900 dark:text-slate-100 hover:text-cyan-500 transition-colors"
+                        className="text-base font-bold text-clinical-text hover:text-clinical-accent transition-colors"
                       >
                         {selectedPatient.full_name}
                       </Link>
-                      <span className="font-mono text-xs px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border border-cyan-500/30">
+                      <span className="font-mono tabular-nums text-xs px-2 py-0.5 rounded bg-clinical-accent-soft text-clinical-accent border border-clinical-accent-border">
                         {selectedPatient.patient_id}
                       </span>
                       {selectedPatient.unread_count > 0 && (
-                        <span className="badge-yellow text-[11px]">
+                        <span className="badge-yellow text-[11px] tabular-nums">
                           {selectedPatient.unread_count} Unread
                         </span>
                       )}
                     </div>
 
-                    <div className="flex items-center gap-3 flex-wrap text-xs text-slate-600 dark:text-slate-400 mt-1.5">
-                      <span className="inline-flex items-center gap-1.5 font-mono">
-                        <Phone className="w-3.5 h-3.5 text-cyan-500" />
+                    <div className="flex items-center gap-3 flex-wrap text-xs text-clinical-muted mt-1.5">
+                      <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                        <Phone className="w-3.5 h-3.5 text-clinical-muted" />
                         Patient Phone:{' '}
-                        <strong className="text-slate-800 dark:text-slate-200">
+                        <strong className="text-clinical-text">
                           {selectedPatient.phone_number || 'Unregistered'}
                         </strong>
                         {selectedPatient.phone_number && (
                           <span
-                            className={`font-sans text-[10px] px-1.5 py-0.5 rounded font-medium inline-flex items-center gap-1 ${selectedPatient.phone_verified
-                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
-                              : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30'
-                              }`}
+                            className={`font-sans text-[10px] py-0 inline-flex items-center gap-1 ${selectedPatient.phone_verified ? 'badge-green' : 'badge-yellow'}`}
                           >
                             {selectedPatient.phone_verified ? (
                               <>
@@ -844,7 +781,7 @@ export default function PatientCommunicationPage() {
                         <button
                           type="button"
                           onClick={() => setShowPhoneModal(true)}
-                          className="text-cyan-600 dark:text-cyan-400 hover:underline inline-flex items-center gap-0.5 ml-1 font-sans text-[11px]"
+                          className="text-clinical-accent hover:underline inline-flex items-center gap-0.5 ml-1 font-sans text-[11px]"
                         >
                           <Edit3 className="w-3 h-3" />
                           Edit
@@ -853,22 +790,22 @@ export default function PatientCommunicationPage() {
                           <button
                             type="button"
                             onClick={() => setShowVerifyModal(true)}
-                            className="text-emerald-600 dark:text-emerald-400 hover:underline inline-flex items-center gap-0.5 ml-1 font-sans text-[11px]"
+                            className="text-clinical-success hover:underline inline-flex items-center gap-0.5 ml-1 font-sans text-[11px]"
                           >
                             <ShieldCheck className="w-3 h-3" />
                             {selectedPatient.phone_verified ? 'Manage Verification' : 'Verify Phone'}
                           </button>
                         )}
                       </span>
-                      <span className="text-slate-400">·</span>
-                      <span className="inline-flex items-center gap-1.5 font-mono">
-                        <Smartphone className="w-3.5 h-3.5 text-emerald-500" />
+                      <span className="text-clinical-border-strong">·</span>
+                      <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                        <Smartphone className="w-3.5 h-3.5 text-clinical-success" />
                         Device:{' '}
-                        <strong className="text-slate-800 dark:text-slate-200">
+                        <strong className="text-clinical-text">
                           {selectedPatient.device_id || 'Unassigned'}
                         </strong>
                         {selectedPatient.sim_phone_number && (
-                          <span className="text-slate-500">
+                          <span className="text-clinical-muted">
                             (SIM: {selectedPatient.sim_phone_number})
                           </span>
                         )}
@@ -882,7 +819,7 @@ export default function PatientCommunicationPage() {
                         type="button"
                         onClick={() => reviewAllMutation.mutate(selectedPatient.patient_id)}
                         disabled={reviewAllMutation.isPending}
-                        className="btn-secondary text-xs py-1.5 px-3 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+                        className="btn-secondary text-xs py-1.5 px-3 text-clinical-success border-[var(--status-success-border)]"
                       >
                         <CheckCheck className="w-3.5 h-3.5" />
                         Mark All Reviewed
@@ -911,10 +848,11 @@ export default function PatientCommunicationPage() {
                       key={tab.key}
                       type="button"
                       onClick={() => setDirectionFilter(tab.key)}
-                      className={`px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-colors ${directionFilter === tab.key
-                        ? 'bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 border border-cyan-500/40'
-                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-charcoal-800'
-                        }`}
+                      className={`px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap border transition-colors tabular-nums ${
+                        directionFilter === tab.key
+                          ? 'bg-clinical-accent-soft text-clinical-accent border-clinical-accent-border font-semibold'
+                          : 'border-transparent text-clinical-muted hover:text-clinical-text hover:bg-surface/70 dark:hover:bg-elevated'
+                      }`}
                     >
                       {tab.label}
                     </button>
@@ -923,13 +861,13 @@ export default function PatientCommunicationPage() {
               </div>
 
               {/* Conversation Messages Feed */}
-              <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50/40 dark:bg-navy-950/30">
+              <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-canvas">
                 {msgsLoading ? (
-                  <div className="text-center py-12 text-xs text-slate-500">
+                  <div className="text-center py-12 text-xs text-clinical-muted">
                     Loading SMS conversation…
                   </div>
                 ) : filteredMessages.length === 0 ? (
-                  <div className="text-center py-12 text-xs text-slate-500">
+                  <div className="text-center py-12 text-xs text-clinical-muted">
                     No messages match this filter yet.
                   </div>
                 ) : (
@@ -938,45 +876,48 @@ export default function PatientCommunicationPage() {
                     return (
                       <div
                         key={msg.message_uid}
-                        className={`flex flex-col ${isIncoming ? 'items-start' : 'items-end'
-                          }`}
+                        className={`flex flex-col ${isIncoming ? 'items-start' : 'items-end'}`}
                       >
                         <div
-                          className={`w-full max-w-xl rounded-xl p-3.5 border shadow-sm space-y-2 ${isIncoming
-                            ? msg.status === 'RECEIVED'
-                              ? 'bg-amber-50/80 dark:bg-navy-900 border-amber-500/40'
-                              : 'bg-white dark:bg-navy-900 border-slate-200 dark:border-charcoal-700'
-                            : msg.status === 'FAILED'
-                              ? 'bg-rose-50/60 dark:bg-rose-950/20 border-rose-500/40'
-                              : 'bg-cyan-50/60 dark:bg-cyan-950/20 border-cyan-500/30'
-                            }`}
+                          className={`w-full max-w-xl rounded-xl p-3.5 border space-y-2 ${
+                            isIncoming
+                              ? msg.status === 'RECEIVED'
+                                ? 'bg-surface border-[var(--status-warn-border)]'
+                                : 'bg-surface border-clinical-border'
+                              : msg.status === 'FAILED'
+                              ? 'bg-surface border-[var(--status-crit-border)]'
+                              : 'bg-recessed border-clinical-border dark:bg-elevated'
+                          }`}
                         >
                           {/* Top Meta Bar */}
                           <div className="flex items-center justify-between gap-2 flex-wrap text-[11px]">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               {isIncoming ? (
-                                <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400">
+                                <span className="inline-flex items-center gap-1 font-semibold text-clinical-success font-mono tabular-nums">
                                   <ArrowDownLeft className="w-3.5 h-3.5" />
                                   Incoming SMS · {msg.sender_phone}
                                   {msg.raw_sender_phone && msg.raw_sender_phone !== msg.sender_phone && (
-                                    <span className="text-[10px] font-normal text-slate-500 font-mono">
+                                    <span className="text-[10px] font-normal text-clinical-muted font-mono">
                                       (raw: {msg.raw_sender_phone})
                                     </span>
                                   )}
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center gap-1 font-semibold text-cyan-700 dark:text-cyan-400">
+                                <span className="inline-flex items-center gap-1 font-semibold text-clinical-accent font-mono tabular-nums">
                                   <ArrowUpRight className="w-3.5 h-3.5" />
                                   Outgoing SMS · To {msg.recipient_phone}
                                 </span>
                               )}
 
+                              {isIncoming && (msg.total_segments ?? 1) > 1 && (
+                                <span className="badge-gray text-[10px] font-mono tabular-nums py-0">
+                                  {msg.segments_delivered ?? 1}/{msg.total_segments} parts
+                                </span>
+                              )}
+
                               {isIncoming && msg.sender_phone_matches_patient === true && (
                                 <span
-                                  className={`px-1.5 py-0.2 rounded text-[10px] border ${msg.patient_phone_verified
-                                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
-                                    : 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border-cyan-500/30'
-                                    }`}
+                                  className={`text-[10px] py-0 ${msg.patient_phone_verified ? 'badge-green' : 'badge-blue'}`}
                                 >
                                   {msg.patient_phone_verified
                                     ? 'Verified Phone Match (Caller ID Advisory)'
@@ -984,7 +925,7 @@ export default function PatientCommunicationPage() {
                                 </span>
                               )}
                               {isIncoming && msg.sender_phone_matches_patient === false && (
-                                <span className="px-1.5 py-0.2 rounded text-[10px] bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                                <span className="badge-yellow text-[10px] py-0">
                                   Caller ID Mismatch (Not Strong Auth)
                                 </span>
                               )}
@@ -994,28 +935,28 @@ export default function PatientCommunicationPage() {
                           </div>
 
                           {/* Body */}
-                          <div className="text-sm text-slate-900 dark:text-slate-100 whitespace-pre-wrap leading-relaxed">
+                          <div className="text-sm text-clinical-text whitespace-pre-wrap leading-relaxed">
                             {msg.body}
                           </div>
 
                           {/* Caller ID Trust Advisory for Incoming Patient SMS */}
                           {isIncoming && msg.caller_id_advisory && (
-                            <div className="text-[10px] text-slate-500 dark:text-slate-400 bg-slate-100/70 dark:bg-navy-950/50 rounded px-2 py-1 border border-slate-200/70 dark:border-charcoal-800">
+                            <div className="text-[10px] text-clinical-muted bg-recessed rounded px-2 py-1 border border-clinical-border">
                               {msg.caller_id_advisory}
                             </div>
                           )}
 
                           {/* Multipart Segment Breakdown & Partial Transmission Diagnostics */}
                           {!isIncoming && (msg.total_segments ?? 1) > 1 && (
-                            <div className="p-2 rounded-lg bg-slate-100/80 dark:bg-navy-950/60 border border-slate-200/80 dark:border-charcoal-800 space-y-1.5 text-[11px]">
-                              <div className="flex items-center justify-between flex-wrap gap-1.5 font-mono">
-                                <span className="text-slate-700 dark:text-slate-300 font-semibold">
+                            <div className="p-2 rounded-lg bg-recessed border border-clinical-border space-y-1.5 text-[11px]">
+                              <div className="flex items-center justify-between flex-wrap gap-1.5 font-mono tabular-nums">
+                                <span className="text-clinical-text font-semibold">
                                   {msg.sms_encoding || 'GSM7'} · {msg.total_segments} parts
                                   {msg.concat_ref !== null && msg.concat_ref !== undefined
                                     ? ` · UDH ref=${msg.concat_ref}`
                                     : ''}
                                 </span>
-                                <span className="text-cyan-700 dark:text-cyan-300">
+                                <span className="text-clinical-accent">
                                   Accepted: {msg.segments_accepted ?? 0}/{msg.total_segments} · +CDS Delivered: {msg.segments_delivered ?? 0}/{msg.total_segments}
                                 </span>
                               </div>
@@ -1025,16 +966,17 @@ export default function PatientCommunicationPage() {
                                     <span
                                       key={seg.segment_index}
                                       title={seg.error_message || `${seg.state}${seg.sms_reference ? ` (MR ${seg.sms_reference})` : ''}`}
-                                      className={`px-1.5 py-0.5 rounded font-mono text-[10px] border ${seg.state === 'DELIVERED'
-                                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
-                                        : seg.state === 'NETWORK_ACCEPTED'
-                                          ? 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border-cyan-500/30'
+                                      className={`px-1.5 py-0.5 rounded font-mono tabular-nums text-[10px] border ${
+                                        seg.state === 'DELIVERED'
+                                          ? 'bg-clinical-success-bg text-clinical-success border-[var(--status-success-border)]'
+                                          : seg.state === 'NETWORK_ACCEPTED'
+                                          ? 'bg-clinical-accent-soft text-clinical-accent border-clinical-accent-border'
                                           : seg.state === 'DELIVERY_UNCERTAIN'
-                                            ? 'bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/30'
-                                            : seg.state === 'FAILED'
-                                              ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30'
-                                              : 'bg-slate-200/70 dark:bg-charcoal-800 text-slate-600 dark:text-slate-400 border-slate-300/60 dark:border-charcoal-700'
-                                        }`}
+                                          ? 'bg-clinical-warning-bg text-clinical-warning border-[var(--status-warn-border)]'
+                                          : seg.state === 'FAILED'
+                                          ? 'bg-clinical-critical-bg text-clinical-critical border-[var(--status-crit-border)]'
+                                          : 'bg-surface text-clinical-muted border-clinical-border'
+                                      }`}
                                     >
                                       #{seg.segment_index}: {seg.state === 'NETWORK_ACCEPTED' ? 'ACPT' : seg.state === 'DELIVERY_UNCERTAIN' ? 'UNCR' : seg.state}
                                       {seg.sms_reference ? ` (${seg.sms_reference})` : ''}
@@ -1052,10 +994,11 @@ export default function PatientCommunicationPage() {
                               msg.lease_expires_at &&
                               new Date(msg.lease_expires_at).getTime() <= Date.now())) && (
                               <div
-                                className={`p-2 rounded-lg border text-[11px] flex flex-col gap-2 ${msg.status === 'FAILED'
-                                  ? 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-300'
-                                  : 'bg-orange-500/10 border-orange-500/30 text-orange-700 dark:text-orange-300'
-                                  }`}
+                                className={`p-2.5 rounded-lg border text-[11px] flex flex-col gap-2 ${
+                                  msg.status === 'FAILED'
+                                    ? 'bg-clinical-critical-bg border-[var(--status-crit-border)] text-clinical-critical'
+                                    : 'bg-clinical-warning-bg border-[var(--status-warn-border)] text-clinical-warning'
+                                }`}
                               >
                                 <div className="flex items-center justify-between gap-2">
                                   <div>
@@ -1072,7 +1015,7 @@ export default function PatientCommunicationPage() {
                                       ]
                                     </span>{' '}
                                     {msg.has_partial_transmission && (
-                                      <span className="font-semibold">
+                                      <span className="font-semibold tabular-nums">
                                         Partial ({msg.segments_accepted ?? 0}/{msg.total_segments ?? 1} accepted;{' '}
                                         {msg.segments_delivered ?? 0}/{msg.total_segments ?? 1} delivered;{' '}
                                         {(msg.uncertain_segments?.length ?? 0) > 0
@@ -1100,7 +1043,7 @@ export default function PatientCommunicationPage() {
                                         )
                                       }
                                       disabled={retryMutation.isPending}
-                                      className="px-2 py-1 rounded text-white text-[11px] font-medium inline-flex items-center gap-1 flex-shrink-0 bg-orange-600 hover:bg-orange-700"
+                                      className="btn-secondary text-[11px] py-1 px-2 flex-shrink-0 border-[var(--status-warn-border)] text-clinical-warning"
                                     >
                                       <RotateCw className="w-3 h-3" />
                                       Manual Resend
@@ -1112,10 +1055,11 @@ export default function PatientCommunicationPage() {
                                         retryMutation.mutate({ messageUid: msg.message_uid })
                                       }
                                       disabled={retryMutation.isPending}
-                                      className={`px-2 py-1 rounded text-white text-[11px] font-medium inline-flex items-center gap-1 flex-shrink-0 ${msg.status === 'FAILED'
-                                        ? 'bg-rose-600 hover:bg-rose-700'
-                                        : 'bg-orange-600 hover:bg-orange-700'
-                                        }`}
+                                      className={`px-2 py-1 rounded text-[11px] font-medium inline-flex items-center gap-1 flex-shrink-0 ${
+                                        msg.status === 'FAILED'
+                                          ? 'btn-danger py-1 px-2 text-[11px]'
+                                          : 'btn-secondary py-1 px-2 text-[11px]'
+                                      }`}
                                     >
                                       <RotateCw className="w-3 h-3" />
                                       {msg.status === 'FAILED'
@@ -1128,7 +1072,7 @@ export default function PatientCommunicationPage() {
                                 </div>
 
                                 {uncertainRetryTarget === msg.message_uid && (
-                                  <div className="p-2 rounded bg-orange-500/15 border border-orange-500/40 flex items-center justify-between gap-2 flex-wrap">
+                                  <div className="p-2 rounded bg-surface border border-[var(--status-warn-border)] flex items-center justify-between gap-2 flex-wrap text-clinical-text">
                                     <span className="text-[11px] font-medium">
                                       Confirm resend of uncertain segment(s){' '}
                                       {(msg.uncertain_segments?.length ? msg.uncertain_segments : [1]).join(', ')}? Carrier-accepted parts remain locked.
@@ -1137,7 +1081,7 @@ export default function PatientCommunicationPage() {
                                       <button
                                         type="button"
                                         onClick={() => setUncertainRetryTarget(null)}
-                                        className="px-2 py-0.5 rounded border border-orange-500/40 text-[11px]"
+                                        className="btn-secondary px-2 py-0.5 text-[11px]"
                                       >
                                         Cancel
                                       </button>
@@ -1150,7 +1094,7 @@ export default function PatientCommunicationPage() {
                                           })
                                         }
                                         disabled={retryMutation.isPending}
-                                        className="px-2 py-0.5 rounded bg-orange-700 hover:bg-orange-800 text-white text-[11px] font-semibold"
+                                        className="btn-primary px-2 py-0.5 text-[11px] font-semibold"
                                       >
                                         Confirm & Queue Uncertain Resend
                                       </button>
@@ -1161,8 +1105,8 @@ export default function PatientCommunicationPage() {
                             )}
 
                           {/* Timestamps & Actions Footer */}
-                          <div className="pt-2 border-t border-slate-200/70 dark:border-charcoal-700/60 flex items-center justify-between gap-2 flex-wrap text-[10px] text-slate-500 dark:text-slate-400">
-                            <div className="flex items-center gap-2.5 flex-wrap font-mono">
+                          <div className="pt-2 border-t border-clinical-border flex items-center justify-between gap-2 flex-wrap text-[10px] text-clinical-muted">
+                            <div className="flex items-center gap-2.5 flex-wrap font-mono tabular-nums">
                               <span>ID: {msg.message_uid}</span>
                               <span>
                                 Created: {format(new Date(msg.created_at), 'MM/dd HH:mm:ss')}
@@ -1173,13 +1117,13 @@ export default function PatientCommunicationPage() {
                                 </span>
                               )}
                               {msg.network_accepted_at && (
-                                <span className="text-cyan-600 dark:text-cyan-400">
+                                <span className="text-clinical-accent">
                                   SMSC +CMGS: {format(new Date(msg.network_accepted_at), 'HH:mm:ss')}
                                   {msg.sms_reference ? ` (ref ${msg.sms_reference})` : ''}
                                 </span>
                               )}
                               {msg.delivered_at && (
-                                <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                                <span className="text-clinical-success font-semibold">
                                   Delivered (+CDS): {format(new Date(msg.delivered_at), 'HH:mm:ss')}
                                 </span>
                               )}
@@ -1189,7 +1133,7 @@ export default function PatientCommunicationPage() {
                                 </span>
                               )}
                               {msg.reviewed_at && (
-                                <span className="text-emerald-600 dark:text-emerald-400">
+                                <span className="text-clinical-success">
                                   Reviewed: {format(new Date(msg.reviewed_at), 'HH:mm:ss')}
                                   {msg.reviewed_by_doctor_name ? ` (${msg.reviewed_by_doctor_name})` : ''}
                                 </span>
@@ -1201,7 +1145,7 @@ export default function PatientCommunicationPage() {
                                 type="button"
                                 onClick={() => reviewSingleMutation.mutate(msg.message_uid)}
                                 disabled={reviewSingleMutation.isPending}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-medium transition-colors"
+                                className="btn-secondary py-1 px-2.5 text-[11px] text-clinical-success border-[var(--status-success-border)]"
                               >
                                 <CheckCheck className="w-3 h-3" />
                                 Mark Reviewed
@@ -1217,10 +1161,10 @@ export default function PatientCommunicationPage() {
               </div>
 
               {/* Message Composer Footer */}
-              <div className="p-4 border-t border-slate-200 dark:border-charcoal-700/60 bg-white dark:bg-navy-900/95 space-y-3 flex-shrink-0">
+              <div className="p-4 border-t border-clinical-border bg-surface space-y-3 flex-shrink-0">
                 {/* Hardware / Phone Prerequisite Notices */}
                 {!selectedPatient.device_is_active && (
-                  <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-600 dark:text-rose-300 flex items-center justify-between gap-2">
+                  <div className="p-2.5 rounded-lg bg-clinical-critical-bg border border-[var(--status-crit-border)] text-xs text-clinical-critical flex items-center justify-between gap-2">
                     <span className="flex items-center gap-2">
                       <ShieldAlert className="w-4 h-4 flex-shrink-0" />
                       No active ESP32 + SIM800L device is assigned to {selectedPatient.patient_id}. Assign a device first to queue SMS.
@@ -1232,7 +1176,7 @@ export default function PatientCommunicationPage() {
                 )}
 
                 {!selectedPatient.phone_number && !useCustomRecipient && (
-                  <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 dark:text-amber-300 flex items-center justify-between gap-2">
+                  <div className="p-2.5 rounded-lg bg-clinical-warning-bg border border-[var(--status-warn-border)] text-xs text-clinical-warning flex items-center justify-between gap-2">
                     <span className="flex items-center gap-2">
                       <AlertTriangle className="w-4 h-4 flex-shrink-0" />
                       Patient has no registered phone number. Set their mobile number before sending SMS.
@@ -1248,10 +1192,10 @@ export default function PatientCommunicationPage() {
                 )}
 
                 {selectedPatient.phone_number && !selectedPatient.phone_verified && !useCustomRecipient && (
-                  <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 dark:text-amber-300 flex items-center justify-between gap-2">
+                  <div className="p-2.5 rounded-lg bg-clinical-warning-bg border border-[var(--status-warn-border)] text-xs text-clinical-warning flex items-center justify-between gap-2">
                     <span className="flex items-center gap-2">
                       <AlertTriangle className="w-4 h-4 flex-shrink-0" />
-                      Registered phone {selectedPatient.phone_number} is UNVERIFIED. Verify via clinic check or SMS OTP to confirm reachability.
+                      Registered phone <span className="font-mono tabular-nums">{selectedPatient.phone_number}</span> is UNVERIFIED. Verify via clinic check or SMS OTP to confirm reachability.
                     </span>
                     <button
                       type="button"
@@ -1264,7 +1208,7 @@ export default function PatientCommunicationPage() {
                 )}
 
                 {sendError && (
-                  <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-600 dark:text-rose-300 flex items-center gap-2">
+                  <div className="p-2.5 rounded-lg bg-clinical-critical-bg border border-[var(--status-crit-border)] text-xs text-clinical-critical flex items-center gap-2">
                     <AlertTriangle className="w-4 h-4 flex-shrink-0" />
                     <span>{sendError}</span>
                   </div>
@@ -1279,9 +1223,9 @@ export default function PatientCommunicationPage() {
                 >
                   <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
                     <div className="flex items-center gap-2">
-                      <span className="text-slate-500 dark:text-slate-400">
+                      <span className="text-clinical-muted">
                         Recipient:{' '}
-                        <span className="font-mono text-slate-800 dark:text-slate-200 font-semibold">
+                        <span className="font-mono tabular-nums text-clinical-text font-semibold">
                           {useCustomRecipient
                             ? overridePhone || 'Custom number'
                             : selectedPatient.phone_number || 'None'}
@@ -1290,16 +1234,17 @@ export default function PatientCommunicationPage() {
                       <button
                         type="button"
                         onClick={() => setUseCustomRecipient((v) => !v)}
-                        className="text-[11px] text-cyan-600 dark:text-cyan-400 hover:underline"
+                        className="text-[11px] text-clinical-accent hover:underline"
                       >
                         {useCustomRecipient ? 'Use Registered Phone' : 'Use Alternate Number'}
                       </button>
                     </div>
                     <span
-                      className={`font-mono text-[11px] ${smsAnalysis.encoding === 'UNSUPPORTED'
-                        ? 'text-rose-600 dark:text-rose-400 font-semibold'
-                        : 'text-slate-500'
-                        }`}
+                      className={`font-mono tabular-nums text-[11px] ${
+                        smsAnalysis.encoding === 'UNSUPPORTED'
+                          ? 'text-clinical-critical font-semibold'
+                          : 'text-clinical-muted'
+                      }`}
                     >
                       {smsAnalysis.encoding === 'UNSUPPORTED'
                         ? `Unsupported character (${smsAnalysis.unsupportedChar}): standard GSM UCS-2 allows BMP only (incl. Bangla)`
@@ -1309,7 +1254,7 @@ export default function PatientCommunicationPage() {
 
                   {useCustomRecipient && (
                     <input
-                      className="input py-1.5 text-xs font-mono"
+                      className="input py-1.5 text-xs font-mono tabular-nums"
                       placeholder="Enter recipient phone number (e.g. +8801712345678)"
                       value={overridePhone}
                       onChange={(e) => setOverridePhone(e.target.value)}

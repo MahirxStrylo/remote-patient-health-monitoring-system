@@ -14,7 +14,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(() => {
     const saved = localStorage.getItem('rhm_ui_theme');
     if (saved === 'light' || saved === 'dark') return saved;
-    return 'dark'; // Clinical Midnight Dark as primary medical telemetry aesthetic
+    return 'light'; // Swiss Clinical Precision Light as default when no saved preference exists
   });
 
   useEffect(() => {
