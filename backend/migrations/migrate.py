@@ -298,6 +298,187 @@ def migrate_004_device_scoped_idempotency(conn: sqlite3.Connection) -> None:
     print("[Migrate] 004_device_scoped_idempotency applied successfully.")
 
 
+def migrate_005_bidirectional_sms(conn: sqlite3.Connection) -> None:
+    """Migration 005: Bidirectional SMS communication tables and phone columns."""
+    print("[Migrate] Applying 005_bidirectional_sms...")
+    c = conn.cursor()
+
+    p_cols = [row[1] for row in c.execute("PRAGMA table_info(patients)").fetchall()]
+    if "phone_number" not in p_cols:
+        c.execute("ALTER TABLE patients ADD COLUMN phone_number VARCHAR(32)")
+    c.execute("CREATE INDEX IF NOT EXISTS ix_patients_phone_number ON patients(phone_number)")
+    if "phone_verified" not in p_cols:
+        c.execute("ALTER TABLE patients ADD COLUMN phone_verified BOOLEAN NOT NULL DEFAULT 0")
+    if "phone_verified_at" not in p_cols:
+        c.execute("ALTER TABLE patients ADD COLUMN phone_verified_at DATETIME")
+    if "phone_verified_by" not in p_cols:
+        c.execute("ALTER TABLE patients ADD COLUMN phone_verified_by VARCHAR(64)")
+    if "phone_verification_method" not in p_cols:
+        c.execute("ALTER TABLE patients ADD COLUMN phone_verification_method VARCHAR(64)")
+    if "phone_verification_code_hash" not in p_cols:
+        c.execute("ALTER TABLE patients ADD COLUMN phone_verification_code_hash VARCHAR(128)")
+    if "phone_verification_requested_at" not in p_cols:
+        c.execute("ALTER TABLE patients ADD COLUMN phone_verification_requested_at DATETIME")
+    if "phone_verification_expires_at" not in p_cols:
+        c.execute("ALTER TABLE patients ADD COLUMN phone_verification_expires_at DATETIME")
+
+    d_cols = [row[1] for row in c.execute("PRAGMA table_info(devices)").fetchall()]
+    if "sim_phone_number" not in d_cols:
+        c.execute("ALTER TABLE devices ADD COLUMN sim_phone_number VARCHAR(32)")
+    dup_devices = c.execute(
+        "SELECT COUNT(*) FROM (SELECT patient_id FROM devices WHERE patient_id IS NOT NULL GROUP BY patient_id HAVING COUNT(*) > 1)"
+    ).fetchone()[0]
+    if dup_devices == 0:
+        c.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_devices_single_patient_assignment ON devices(patient_id) WHERE patient_id IS NOT NULL"
+        )
+
+    c.execute("""
+    CREATE TABLE IF NOT EXISTS patient_messages (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        message_uid VARCHAR(64) NOT NULL UNIQUE,
+        patient_id INTEGER NOT NULL,
+        device_id INTEGER,
+        doctor_id INTEGER,
+        reviewed_by_doctor_id INTEGER,
+        direction VARCHAR(16) NOT NULL,
+        body TEXT NOT NULL,
+        sender_name VARCHAR(128),
+        sender_phone VARCHAR(32),
+        raw_sender_phone VARCHAR(64),
+        recipient_name VARCHAR(128),
+        recipient_phone VARCHAR(32),
+        status VARCHAR(32) NOT NULL DEFAULT 'PENDING',
+        sms_reference VARCHAR(128),
+        delivery_confirmed BOOLEAN NOT NULL DEFAULT 0,
+        device_acknowledged BOOLEAN NOT NULL DEFAULT 0,
+        retry_count INTEGER NOT NULL DEFAULT 0,
+        lease_expires_at DATETIME,
+        lease_token VARCHAR(64),
+        error_code VARCHAR(64),
+        error_message TEXT,
+        idempotency_key VARCHAR(128),
+        external_message_id VARCHAR(128),
+        sender_phone_matches_patient BOOLEAN,
+        retrieved_at DATETIME,
+        device_acknowledged_at DATETIME,
+        sent_to_modem_at DATETIME,
+        network_accepted_at DATETIME,
+        delivered_at DATETIME,
+        failed_at DATETIME,
+        received_at DATETIME,
+        reviewed_at DATETIME,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
+        FOREIGN KEY(patient_id) REFERENCES patients(id) ON DELETE CASCADE,
+        FOREIGN KEY(device_id) REFERENCES devices(id) ON DELETE SET NULL,
+        FOREIGN KEY(doctor_id) REFERENCES doctor_users(id) ON DELETE SET NULL,
+        FOREIGN KEY(reviewed_by_doctor_id) REFERENCES doctor_users(id) ON DELETE SET NULL,
+        CONSTRAINT uq_msg_device_dir_idemp UNIQUE (device_id, direction, idempotency_key),
+        CONSTRAINT uq_msg_patient_dir_idemp UNIQUE (patient_id, direction, idempotency_key)
+    )
+    """)
+
+    c.execute("CREATE UNIQUE INDEX IF NOT EXISTS ix_patient_messages_message_uid ON patient_messages(message_uid)")
+    c.execute("CREATE INDEX IF NOT EXISTS ix_patient_messages_patient_id ON patient_messages(patient_id)")
+    c.execute("CREATE INDEX IF NOT EXISTS ix_patient_messages_device_id ON patient_messages(device_id)")
+    c.execute("CREATE INDEX IF NOT EXISTS ix_patient_messages_direction ON patient_messages(direction)")
+    c.execute("CREATE INDEX IF NOT EXISTS ix_patient_messages_status ON patient_messages(status)")
+    c.execute("CREATE INDEX IF NOT EXISTS ix_patient_messages_sms_reference ON patient_messages(sms_reference)")
+    c.execute("CREATE INDEX IF NOT EXISTS ix_patient_messages_idempotency_key ON patient_messages(idempotency_key)")
+    c.execute("CREATE INDEX IF NOT EXISTS ix_patient_messages_external_message_id ON patient_messages(external_message_id)")
+    c.execute("CREATE INDEX IF NOT EXISTS ix_patient_messages_lease_expires_at ON patient_messages(lease_expires_at)")
+
+    conn.commit()
+    print("[Migrate] 005_bidirectional_sms applied successfully.")
+
+
+def migrate_006_multipart_sms_segments(conn: sqlite3.Connection) -> None:
+    """
+    Add non-destructive multipart SMS segment tracking columns and patient_message_segments table.
+    Preserves all historical single-part message rows without rewriting them.
+    """
+    c = conn.cursor()
+    msg_table_exists = (
+        c.execute(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='patient_messages'"
+        ).fetchone()[0]
+        > 0
+    )
+    if msg_table_exists:
+        msg_cols = {
+            row[1] for row in c.execute("PRAGMA table_info(patient_messages)").fetchall()
+        }
+        for col, definition in [
+            ("sms_encoding", "VARCHAR(16)"),
+            ("concat_ref", "INTEGER"),
+            ("total_segments", "INTEGER NOT NULL DEFAULT 1"),
+            ("segments_accepted", "INTEGER NOT NULL DEFAULT 0"),
+            ("segments_delivered", "INTEGER NOT NULL DEFAULT 0"),
+        ]:
+            if col not in msg_cols:
+                c.execute(f"ALTER TABLE patient_messages ADD COLUMN {col} {definition}")
+
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS patient_message_segments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            message_id INTEGER NOT NULL REFERENCES patient_messages(id) ON DELETE CASCADE,
+            segment_index INTEGER NOT NULL,
+            total_segments INTEGER NOT NULL,
+            encoding VARCHAR(16) NOT NULL,
+            concat_ref INTEGER,
+            state VARCHAR(32) NOT NULL DEFAULT 'UNSENT',
+            sms_reference VARCHAR(32),
+            delivery_confirmed BOOLEAN NOT NULL DEFAULT 0,
+            cds_status_code INTEGER,
+            cds_raw_timestamp VARCHAR(48),
+            retry_count INTEGER NOT NULL DEFAULT 0,
+            error_code VARCHAR(64),
+            error_message TEXT,
+            submitted_at DATETIME,
+            accepted_at DATETIME,
+            delivered_at DATETIME,
+            failed_at DATETIME,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            CONSTRAINT uq_msg_segment_idx UNIQUE (message_id, segment_index)
+        )
+    """)
+    c.execute("CREATE INDEX IF NOT EXISTS ix_patient_message_segments_message_id ON patient_message_segments(message_id)")
+    c.execute("CREATE INDEX IF NOT EXISTS ix_patient_message_segments_state ON patient_message_segments(state)")
+    c.execute("CREATE INDEX IF NOT EXISTS ix_patient_message_segments_sms_reference ON patient_message_segments(sms_reference)")
+    conn.commit()
+    print("[Migrate] 006_multipart_sms_segments applied successfully.")
+
+
+def migrate_007_incoming_multipart_reassembly(conn: sqlite3.Connection) -> None:
+    """
+    Add nullable external_message_id and segment_body columns to patient_message_segments
+    for incoming multipart SMS reassembly.
+    """
+    c = conn.cursor()
+    seg_table_exists = (
+        c.execute(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='patient_message_segments'"
+        ).fetchone()[0]
+        > 0
+    )
+    if seg_table_exists:
+        seg_cols = {
+            row[1] for row in c.execute("PRAGMA table_info(patient_message_segments)").fetchall()
+        }
+        if "external_message_id" not in seg_cols:
+            c.execute("ALTER TABLE patient_message_segments ADD COLUMN external_message_id VARCHAR(128)")
+        if "segment_body" not in seg_cols:
+            c.execute("ALTER TABLE patient_message_segments ADD COLUMN segment_body TEXT")
+        c.execute(
+            "CREATE INDEX IF NOT EXISTS ix_patient_message_segments_external_message_id "
+            "ON patient_message_segments(external_message_id)"
+        )
+    conn.commit()
+    print("[Migrate] 007_incoming_multipart_reassembly applied successfully.")
+
+
 def run_migrations(db_file: Path = DB_PATH) -> None:
     """Execute all pending migrations with pre-migration backup."""
     print("=" * 60)
@@ -319,6 +500,9 @@ def run_migrations(db_file: Path = DB_PATH) -> None:
             (2, "002_scalable_device_keys", migrate_002_scalable_device_keys),
             (3, "003_ecg_sessions_and_batches", migrate_003_ecg_sessions_and_batches),
             (4, "004_device_scoped_idempotency", migrate_004_device_scoped_idempotency),
+            (5, "005_bidirectional_sms", migrate_005_bidirectional_sms),
+            (6, "006_multipart_sms_segments", migrate_006_multipart_sms_segments),
+            (7, "007_incoming_multipart_reassembly", migrate_007_incoming_multipart_reassembly),
         ]
 
         pending_count = 0

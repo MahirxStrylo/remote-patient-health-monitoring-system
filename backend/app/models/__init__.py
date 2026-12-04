@@ -9,6 +9,13 @@ from app.models.audit import AuditEvent, DoctorNote
 from app.models.device import Device
 from app.models.doctor import DoctorUser
 from app.models.ecg import ECGBatch, ECGRecording, ECGSession
+from app.models.message import (
+    MessageDirection,
+    MessageSegment,
+    MessageStatus,
+    PatientMessage,
+    SegmentStatus,
+)
 from app.models.patient import Patient
 from app.models.prescription import Prescription
 from app.models.vitals import DeviceUpload, VitalReading
@@ -22,7 +29,12 @@ __all__ = [
     "ECGBatch",
     "ECGRecording",
     "ECGSession",
+    "MessageDirection",
+    "MessageSegment",
+    "MessageStatus",
     "Patient",
+    "PatientMessage",
     "Prescription",
+    "SegmentStatus",
     "VitalReading",
 ]

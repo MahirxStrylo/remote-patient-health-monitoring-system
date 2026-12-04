@@ -76,8 +76,24 @@ async def process_ingest(
             f"not {payload.patient_id!r}."
         )
 
-    # Automatically associate device to patient if device was unassigned
+    # Automatically associate device to patient if device was unassigned,
+    # while enforcing 1-to-1 registered device per patient.
     if device.patient_id is None:
+        existing_paired = (
+            await db.execute(
+                select(Device).where(
+                    Device.patient_id == patient.id, Device.id != device.id
+                )
+            )
+        ).scalars().first()
+        if existing_paired is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    f"Patient {patient.patient_id!r} already has registered device "
+                    f"{existing_paired.device_id!r}. Unassign it before ingesting from {device.device_id!r}."
+                ),
+            )
         device.patient_id = patient.id
 
     # 3. Device-scoped duplicate check for batch_id

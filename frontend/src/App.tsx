@@ -9,6 +9,7 @@ import AppLayout from './layouts/AppLayout';
 const LoginPage = React.lazy(() => import('./pages/LoginPage'));
 const DashboardPage = React.lazy(() => import('./pages/DashboardPage'));
 const PatientsPage = React.lazy(() => import('./pages/PatientsPage'));
+const PatientCommunicationPage = React.lazy(() => import('./pages/PatientCommunicationPage'));
 const PrescriptionsPage = React.lazy(() => import('./pages/PrescriptionsPage'));
 const PatientDetailPage = React.lazy(() => import('./pages/PatientDetailPage'));
 const ECGViewerPage = React.lazy(() => import('./pages/ECGViewerPage'));
@@ -56,6 +57,7 @@ export default function App() {
               <Route path="dashboard" element={<DashboardPage />} />
               <Route path="patients" element={<PatientsPage />} />
               <Route path="patients/:patientId" element={<PatientDetailPage />} />
+              <Route path="communication" element={<PatientCommunicationPage />} />
               <Route path="prescriptions" element={<PrescriptionsPage />} />
               <Route path="ecg/:recordingId" element={<ECGViewerPage />} />
               <Route path="recordings" element={<RecordingsPage />} />

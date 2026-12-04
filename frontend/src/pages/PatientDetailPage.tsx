@@ -3,7 +3,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   ArrowLeft, Heart, Thermometer, Activity, FileText, Edit3, Save, X,
-  Archive, AlertCircle, ChevronRight, Clock, Cpu, Brain, Radio, Plus
+  Archive, AlertCircle, ChevronRight, Clock, Cpu, Brain, Radio, Plus,
+  MessageSquare, Phone, Send, CheckCheck, ArrowDownLeft, ArrowUpRight
 } from 'lucide-react';
 import { api } from '../services/api';
 import type { PatientUpdate } from '../types';
@@ -125,6 +126,13 @@ export default function PatientDetailPage() {
   const [editForm, setEditForm] = useState<PatientUpdate>({});
   const [noteText, setNoteText] = useState('');
   const [savingNote, setSavingNote] = useState(false);
+  const [smsDraft, setSmsDraft] = useState('');
+  const [smsError, setSmsError] = useState('');
+  const [smsIdempKey, setSmsIdempKey] = useState(() =>
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? `pat-${crypto.randomUUID()}`
+      : `pat-${Date.now()}`
+  );
 
   const { data: patient, isLoading: patLoading, error: patError } = useQuery({
     queryKey: ['patient', patientId],
@@ -156,6 +164,45 @@ export default function PatientDetailPage() {
     queryFn: () => api.getPatientPrescriptions(patientId!),
     enabled: !!patientId,
     refetchInterval: 10_000,
+  });
+
+  const { data: smsHistory } = useQuery({
+    queryKey: ['patient-messages', patientId],
+    queryFn: () => api.getPatientMessages(patientId!, { order: 'desc', size: 10 }),
+    enabled: !!patientId,
+    refetchInterval: 8_000,
+  });
+
+  const sendSmsMutation = useMutation({
+    mutationFn: () =>
+      api.sendPatientMessage(patientId!, {
+        body: smsDraft.trim(),
+        idempotency_key: smsIdempKey,
+      }),
+    onSuccess: () => {
+      setSmsDraft('');
+      setSmsError('');
+      setSmsIdempKey(
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? `pat-${crypto.randomUUID()}`
+          : `pat-${Date.now()}`
+      );
+      qc.invalidateQueries({ queryKey: ['patient-messages', patientId] });
+      qc.invalidateQueries({ queryKey: ['conversations'] });
+      qc.invalidateQueries({ queryKey: ['unread-messages-count'] });
+    },
+    onError: (e: any) => {
+      setSmsError(e.response?.data?.detail || e.message || 'Failed to queue SMS');
+    },
+  });
+
+  const reviewSmsMutation = useMutation({
+    mutationFn: (messageUid: string) => api.reviewMessage(messageUid),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['patient-messages', patientId] });
+      qc.invalidateQueries({ queryKey: ['conversations'] });
+      qc.invalidateQueries({ queryKey: ['unread-messages-count'] });
+    },
   });
 
   const updateMutation = useMutation({
@@ -235,18 +282,34 @@ export default function PatientDetailPage() {
             <p className="text-slate-400 text-xs mt-1 flex items-center gap-2 flex-wrap">
               <span>{patient.age ? `${patient.age} years old` : 'Age Unspecified'}</span>
               <span>·</span>
+              <span className="inline-flex items-center gap-1 font-mono text-slate-300">
+                <Phone className="w-3 h-3 text-cyan-400" />
+                {patient.phone_number || 'Phone Unregistered'}
+                {patient.phone_number && (
+                  <span
+                    className={`font-sans text-[10px] px-1.5 py-0.2 rounded ${
+                      patient.phone_verified
+                        ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                        : 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
+                    }`}
+                  >
+                    {patient.phone_verified ? 'Verified' : 'Unverified'}
+                  </span>
+                )}
+              </span>
+              <span>·</span>
               <span>Registered {formatDistanceToNow(new Date(patient.created_at), { addSuffix: true })}</span>
               <span>·</span>
               <span className="flex items-center gap-1 font-mono text-cyan-400">
                 <Radio className="w-3 h-3 text-emerald-400" />
-                {patient.device?.device_id || (patient.patient_id === 'P001' ? 'ESP32-001' : 'Unlinked')}
+                {patient.device?.device_id || 'Unlinked'}
               </span>
             </p>
           </div>
         </div>
 
         {/* Action Controls */}
-        <div className="flex items-center gap-2 self-start md:self-auto">
+        <div className="flex items-center gap-2 self-start md:self-auto flex-wrap">
           {!editing ? (
             <>
               <button
@@ -256,6 +319,7 @@ export default function PatientDetailPage() {
                   setEditForm({
                     full_name: patient.full_name,
                     age: patient.age ?? undefined,
+                    phone_number: patient.phone_number ?? undefined,
                     notes: patient.notes ?? undefined,
                   });
                 }}
@@ -263,6 +327,10 @@ export default function PatientDetailPage() {
                 <Edit3 className="w-3.5 h-3.5" />
                 Edit Profile
               </button>
+              <Link to={`/communication?patient=${patient.patient_id}`} className="btn-secondary text-xs">
+                <MessageSquare className="w-3.5 h-3.5 text-cyan-400" />
+                SMS Chat
+              </Link>
               <Link to="/prescriptions" className="btn-primary text-xs">
                 <Plus className="w-3.5 h-3.5" />
                 Issue Prescription
@@ -294,7 +362,7 @@ export default function PatientDetailPage() {
             <Edit3 className="w-4 h-4 text-cyan-400" />
             Edit Demographic &amp; Clinical Info
           </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="label">Full Name</label>
               <input
@@ -310,6 +378,15 @@ export default function PatientDetailPage() {
                 type="number"
                 value={editForm.age ?? ''}
                 onChange={e => setEditForm(f => ({ ...f, age: e.target.value ? parseInt(e.target.value) : undefined }))}
+              />
+            </div>
+            <div>
+              <label className="label">Registered Phone (SMS)</label>
+              <input
+                className="input font-mono"
+                placeholder="+8801712345678"
+                value={editForm.phone_number ?? ''}
+                onChange={e => setEditForm(f => ({ ...f, phone_number: e.target.value || null }))}
               />
             </div>
           </div>
@@ -491,6 +568,120 @@ export default function PatientDetailPage() {
               ))}
             </div>
           )}
+        </div>
+      </div>
+
+      {/* Bidirectional Patient SMS Communication Section */}
+      <div className="card space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h2 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
+              <MessageSquare className="w-4 h-4 text-cyan-400" />
+              Patient SMS Communication (SIM800L)
+            </h2>
+            {(smsHistory?.unread_count ?? 0) > 0 && (
+              <span className="badge-yellow text-[10px]">
+                {smsHistory?.unread_count} Unread Incoming
+              </span>
+            )}
+          </div>
+          <Link
+            to={`/communication?patient=${patient.patient_id}`}
+            className="text-xs text-cyan-400 hover:text-cyan-300 font-medium flex items-center gap-1"
+          >
+            Open Full Communication Hub <ChevronRight className="w-3 h-3" />
+          </Link>
+        </div>
+
+        {!smsHistory?.items?.length ? (
+          <div className="text-slate-500 text-xs py-4 text-center">
+            No SMS messages exchanged with {patient.full_name} yet.
+          </div>
+        ) : (
+          <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+            {smsHistory.items.slice(0, 6).map(m => (
+              <div
+                key={m.message_uid}
+                className={`p-3 rounded-lg border text-xs flex items-start justify-between gap-3 ${
+                  m.direction === 'INCOMING' && m.status === 'RECEIVED'
+                    ? 'bg-amber-950/20 border-amber-500/40'
+                    : 'bg-navy-950/60 border-charcoal-700/60'
+                }`}
+              >
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {m.direction === 'INCOMING' ? (
+                      <span className="inline-flex items-center gap-1 text-emerald-400 font-semibold">
+                        <ArrowDownLeft className="w-3 h-3" />
+                        From {m.sender_phone}
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-cyan-400 font-semibold">
+                        <ArrowUpRight className="w-3 h-3" />
+                        To {m.recipient_phone}
+                      </span>
+                    )}
+                    <span className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-charcoal-800 text-slate-300 border border-charcoal-700">
+                      {m.status}
+                    </span>
+                    <span className="text-[10px] text-slate-500 font-mono">
+                      {format(new Date(m.created_at), 'MM/dd HH:mm')}
+                    </span>
+                  </div>
+                  <div className="text-slate-200 whitespace-pre-wrap">{m.body}</div>
+                  {m.direction === 'INCOMING' && m.caller_id_advisory && (
+                    <div className="text-[10px] text-slate-500">{m.caller_id_advisory}</div>
+                  )}
+                </div>
+                {m.direction === 'INCOMING' && m.status === 'RECEIVED' && (
+                  <button
+                    type="button"
+                    onClick={() => reviewSmsMutation.mutate(m.message_uid)}
+                    className="btn-secondary text-[11px] py-1 px-2 text-emerald-400 border-emerald-500/30 flex-shrink-0"
+                  >
+                    <CheckCheck className="w-3 h-3" />
+                    Reviewed
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="pt-2 border-t border-charcoal-700/60 space-y-2">
+          {smsError && (
+            <div className="text-xs text-rose-400 bg-rose-950/30 border border-rose-500/30 rounded-lg p-2">
+              {smsError}
+            </div>
+          )}
+          <div className="flex gap-2">
+            <input
+              className="input text-xs flex-1"
+              placeholder={
+                patient.phone_number
+                  ? `Send quick SMS to ${patient.phone_number} via ESP32 SIM800L…`
+                  : 'Register patient phone number in Edit Profile to send SMS…'
+              }
+              value={smsDraft}
+              onChange={e => {
+                setSmsDraft(e.target.value);
+                setSmsIdempKey(
+                  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+                    ? `pat-${crypto.randomUUID()}`
+                    : `pat-${Date.now()}`
+                );
+              }}
+            />
+            <button
+              type="button"
+              className="btn-primary text-xs px-4"
+              disabled={!smsDraft.trim() || !patient.phone_number || sendSmsMutation.isPending}
+              onClick={() => sendSmsMutation.mutate()}
+            >
+              <Send className="w-3.5 h-3.5" />
+              {sendSmsMutation.isPending ? 'Queuing…' : 'Send SMS'}
+            </button>
+          </div>
         </div>
       </div>
 

@@ -1,12 +1,13 @@
 import axios, { AxiosInstance, AxiosError } from 'axios';
 import type {
   LoginRequest, TokenResponse, DoctorUser,
-  Patient, PatientCreate, PatientUpdate,
-  Device, DeviceCreate, DeviceKeyRotateResponse, DeviceKeyRevokeResponse,
+  Patient, PatientCreate, PatientUpdate, PatientPhoneVerifyPayload, PatientPhoneVerificationResponse,
+  Device, DeviceCreate, DeviceUpdate, DeviceKeyRotateResponse, DeviceKeyRevokeResponse,
   ECGSession, ECGRecording, ECGSamplesResponse,
   VitalReading, DashboardStats, AppSettings,
   PaginatedResponse, DoctorNote,
-  Prescription, PrescriptionCreate
+  Prescription, PrescriptionCreate,
+  PatientMessage, PatientMessageCreate, PaginatedMessages, PatientConversationSummary
 } from '../types';
 
 /**
@@ -103,6 +104,31 @@ class ApiService {
     return res.data;
   }
 
+  async requestPatientPhoneVerification(patientId: string): Promise<PatientPhoneVerificationResponse> {
+    const res = await this.client.post<PatientPhoneVerificationResponse>(
+      `/patients/${patientId}/phone/request-verification`
+    );
+    return res.data;
+  }
+
+  async verifyPatientPhone(
+    patientId: string,
+    data: PatientPhoneVerifyPayload
+  ): Promise<PatientPhoneVerificationResponse> {
+    const res = await this.client.post<PatientPhoneVerificationResponse>(
+      `/patients/${patientId}/phone/verify`,
+      data
+    );
+    return res.data;
+  }
+
+  async unverifyPatientPhone(patientId: string): Promise<PatientPhoneVerificationResponse> {
+    const res = await this.client.post<PatientPhoneVerificationResponse>(
+      `/patients/${patientId}/phone/unverify`
+    );
+    return res.data;
+  }
+
   async getPatientVitals(patientId: string, limit?: number): Promise<VitalReading[]> {
     const res = await this.client.get<VitalReading[]>(`/patients/${patientId}/readings`, { params: { limit } });
     return res.data;
@@ -134,7 +160,7 @@ class ApiService {
     return res.data;
   }
 
-  async updateDevice(deviceId: string, data: Partial<DeviceCreate>): Promise<Device> {
+  async updateDevice(deviceId: string, data: DeviceUpdate): Promise<Device> {
     const res = await this.client.patch<Device>(`/devices/${deviceId}`, data);
     return res.data;
   }
@@ -198,7 +224,56 @@ class ApiService {
   }
 
   async createPrescription(patientId: string, data: PrescriptionCreate): Promise<Prescription> {
-    const res = await this.client.post<Prescription>(`/patients/${patientId}/prescriptions`, data);
+    const res = await this.client.post<Prescription>(`/patients/${patientId}/prescriptions`, {
+      ...data,
+      send_sms: data.send_sms ?? true,
+    });
+    return res.data;
+  }
+
+  // Bidirectional Patient Communication (SMS via ESP32 + SIM800L GPRS)
+  async getConversations(params?: { search?: string }): Promise<PatientConversationSummary[]> {
+    const res = await this.client.get<PatientConversationSummary[]>('/messages/conversations', { params });
+    return res.data;
+  }
+
+  async getUnreadMessagesCount(): Promise<{ unread_count: number }> {
+    const res = await this.client.get<{ unread_count: number }>('/messages/unread-count');
+    return res.data;
+  }
+
+  async getPatientMessages(
+    patientId: string,
+    params?: { direction?: string; status?: string; order?: 'asc' | 'desc'; page?: number; size?: number }
+  ): Promise<PaginatedMessages> {
+    const res = await this.client.get<PaginatedMessages>(`/patients/${patientId}/messages`, { params });
+    return res.data;
+  }
+
+  async sendPatientMessage(patientId: string, data: PatientMessageCreate): Promise<PatientMessage> {
+    const res = await this.client.post<PatientMessage>(`/patients/${patientId}/messages`, data);
+    return res.data;
+  }
+
+  async reviewMessage(messageRef: string): Promise<PatientMessage> {
+    const res = await this.client.post<PatientMessage>(`/messages/${messageRef}/review`);
+    return res.data;
+  }
+
+  async markPatientMessagesReviewed(patientId: string): Promise<{ patient_id: string; reviewed_count: number; status: string }> {
+    const res = await this.client.post(`/patients/${patientId}/messages/mark-reviewed`);
+    return res.data;
+  }
+
+  async retryMessage(
+    messageRef: string,
+    options?: {
+      confirm_uncertain_resend?: boolean;
+      retry_failed_segments?: boolean;
+      retry_unsent_segments?: boolean;
+    }
+  ): Promise<PatientMessage> {
+    const res = await this.client.post<PatientMessage>(`/messages/${messageRef}/retry`, options);
     return res.data;
   }
 

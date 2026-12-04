@@ -25,21 +25,47 @@ export interface Patient {
   patient_id: string;
   full_name: string;
   age: number | null;
+  phone_number: string | null;
+  phone_verified?: boolean;
+  phone_verified_at?: string | null;
+  phone_verified_by?: string | null;
+  phone_verification_method?: string | null;
+  phone_verification_requested_at?: string | null;
+  phone_verification_expires_at?: string | null;
   notes: string | null;
   is_archived: boolean;
   created_at: string;
   updated_at: string;
-  device?: Device;
+  device?: Device | null;
+}
+
+export interface PatientPhoneVerifyPayload {
+  method: 'manual_clinic_check' | 'otp_confirmed';
+  verification_code?: string;
+}
+
+export interface PatientPhoneVerificationResponse {
+  patient_id: string;
+  phone_number: string | null;
+  phone_verified: boolean;
+  phone_verified_at: string | null;
+  phone_verified_by: string | null;
+  phone_verification_method: string | null;
+  verification_message_uid?: string | null;
+  expires_at?: string | null;
+  advisory_note: string;
 }
 export interface PatientCreate {
   patient_id: string;
   full_name: string;
   age?: number;
+  phone_number?: string;
   notes?: string;
 }
 export interface PatientUpdate {
   full_name?: string;
   age?: number;
+  phone_number?: string | null;
   notes?: string;
   is_archived?: boolean;
 }
@@ -49,6 +75,7 @@ export interface Device {
   id: number;
   device_id: string;
   description: string | null;
+  sim_phone_number: string | null;
   patient_id: number | null;
   is_active: boolean;
   api_key_prefix?: string | null;
@@ -62,7 +89,14 @@ export interface Device {
 export interface DeviceCreate {
   device_id: string;
   description?: string;
+  sim_phone_number?: string;
   patient_id?: number;
+}
+export interface DeviceUpdate {
+  description?: string;
+  sim_phone_number?: string | null;
+  patient_id?: number | null;
+  is_active?: boolean;
 }
 export interface DeviceKeyRotateResponse {
   device_id: string;
@@ -207,6 +241,9 @@ export interface Prescription {
   created_at: string;
   delivered_at?: string | null;
   acknowledged_at?: string | null;
+  sms_queued?: boolean | null;
+  sms_message_ref?: string | null;
+  sms_error?: string | null;
 }
 
 export interface PrescriptionCreate {
@@ -219,4 +256,151 @@ export interface PrescriptionCreate {
   duration: string;
   instructions?: string;
   follow_up_date?: string;
+  send_sms?: boolean;
+}
+
+// Bidirectional SMS Patient Communication
+export type MessageDirection = 'INCOMING' | 'OUTGOING';
+
+export type MessageStatus =
+  | 'PENDING'
+  | 'PARTIAL_RETRY'
+  | 'QUEUED'
+  | 'SENT_TO_MODEM'
+  | 'NETWORK_ACCEPTED'
+  | 'DELIVERED'
+  | 'DELIVERY_UNCERTAIN'
+  | 'FAILED'
+  | 'RECEIVED'
+  | 'READ_BY_DOCTOR';
+
+export type SegmentStatus =
+  | 'UNSENT'
+  | 'MODEM_SUBMITTING'
+  | 'NETWORK_ACCEPTED'
+  | 'DELIVERED'
+  | 'DELIVERY_UNCERTAIN'
+  | 'FAILED';
+
+export interface MessageSegment {
+  id: number;
+  segment_index: number;
+  total_segments: number;
+  encoding: 'GSM7' | 'UCS2' | string;
+  concat_ref?: number | null;
+  state: SegmentStatus;
+  sms_reference?: string | null;
+  delivery_confirmed: boolean;
+  cds_status_code?: number | null;
+  cds_raw_timestamp?: string | null;
+  retry_count: number;
+  error_code?: string | null;
+  error_message?: string | null;
+  submitted_at?: string | null;
+  accepted_at?: string | null;
+  delivered_at?: string | null;
+  failed_at?: string | null;
+}
+
+export interface PatientMessage {
+  id: number;
+  message_uid: string;
+  patient_id: number;
+  patient_code?: string | null;
+  patient_name?: string | null;
+  device_id?: number | null;
+  device_code?: string | null;
+  doctor_id?: number | null;
+  doctor_name?: string | null;
+  reviewed_by_doctor_id?: number | null;
+  reviewed_by_doctor_name?: string | null;
+
+  direction: MessageDirection;
+  body: string;
+  sender_name?: string | null;
+  sender_phone?: string | null;
+  raw_sender_phone?: string | null;
+  recipient_name?: string | null;
+  recipient_phone?: string | null;
+
+  status: MessageStatus;
+  sms_reference?: string | null;
+  sms_encoding?: 'GSM7' | 'UCS2' | string | null;
+  concat_ref?: number | null;
+  total_segments?: number;
+  segments_accepted?: number;
+  segments_delivered?: number;
+  segments_uncertain?: number;
+  segments_failed?: number;
+  has_partial_acceptance?: boolean;
+  has_partial_delivery?: boolean;
+  has_partial_transmission?: boolean;
+  retry_eligible_segments?: number[];
+  uncertain_segments?: number[];
+  segments?: MessageSegment[];
+  delivery_confirmed: boolean;
+  device_acknowledged: boolean;
+  retry_count: number;
+  lease_expires_at?: string | null;
+  lease_token?: string | null;
+  error_code?: string | null;
+  error_message?: string | null;
+  external_message_id?: string | null;
+  sender_phone_matches_patient?: boolean | null;
+  patient_phone_verified?: boolean;
+  sender_trust_level?: string | null;
+  caller_id_advisory?: string | null;
+
+  created_at: string;
+  updated_at: string;
+  retrieved_at?: string | null;
+  device_acknowledged_at?: string | null;
+  sent_to_modem_at?: string | null;
+  network_accepted_at?: string | null;
+  delivered_at?: string | null;
+  failed_at?: string | null;
+  received_at?: string | null;
+  reviewed_at?: string | null;
+}
+
+export interface PatientMessageCreate {
+  body: string;
+  recipient_phone?: string;
+  device_id?: number | null;
+  idempotency_key?: string;
+}
+
+export interface PaginatedMessages {
+  items: PatientMessage[];
+  total: number;
+  unread_count: number;
+  page: number;
+  size: number;
+}
+
+export interface PatientConversationSummary {
+  patient_db_id: number;
+  patient_id: string;
+  full_name: string;
+  phone_number?: string | null;
+  phone_verified?: boolean;
+  phone_verification_method?: string | null;
+  phone_verified_at?: string | null;
+  device_db_id?: number | null;
+  device_id?: string | null;
+  sim_phone_number?: string | null;
+  device_is_active: boolean;
+  device_last_seen?: string | null;
+
+  unread_count: number;
+  total_messages: number;
+  pending_outgoing_count: number;
+  uncertain_outgoing_count?: number;
+  failed_outgoing_count: number;
+
+  last_message_uid?: string | null;
+  last_message_direction?: MessageDirection | null;
+  last_message_body?: string | null;
+  last_message_status?: MessageStatus | null;
+  last_message_at?: string | null;
 }

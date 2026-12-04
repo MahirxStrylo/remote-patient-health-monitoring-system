@@ -74,14 +74,147 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
 
 
 # ---------------------------------------------------------------------------
+# Non-destructive Schema Evolution Helper (SQLite & PostgreSQL)
+# ---------------------------------------------------------------------------
+def _ensure_sms_columns_sync(conn) -> None:  # type: ignore[no-untyped-def]
+    """
+    Safely add additive columns introduced for bidirectional SMS communication
+    without dropping, recreating, or modifying existing tables/rows.
+    Compatible with both SQLite and PostgreSQL.
+    """
+    from sqlalchemy import inspect, text
+
+    inspector = inspect(conn)
+    existing_tables = set(inspector.get_table_names())
+
+    if "patients" in existing_tables:
+        patient_cols = {col["name"] for col in inspector.get_columns("patients")}
+        if "phone_number" not in patient_cols:
+            conn.execute(text("ALTER TABLE patients ADD COLUMN phone_number VARCHAR(32)"))
+            conn.execute(
+                text("CREATE INDEX IF NOT EXISTS ix_patients_phone_number ON patients (phone_number)")
+            )
+        if "phone_verified" not in patient_cols:
+            conn.execute(
+                text("ALTER TABLE patients ADD COLUMN phone_verified BOOLEAN NOT NULL DEFAULT FALSE")
+            )
+        if "phone_verified_at" not in patient_cols:
+            conn.execute(
+                text("ALTER TABLE patients ADD COLUMN phone_verified_at TIMESTAMP WITH TIME ZONE")
+            )
+        if "phone_verified_by" not in patient_cols:
+            conn.execute(
+                text("ALTER TABLE patients ADD COLUMN phone_verified_by VARCHAR(64)")
+            )
+        if "phone_verification_method" not in patient_cols:
+            conn.execute(
+                text("ALTER TABLE patients ADD COLUMN phone_verification_method VARCHAR(64)")
+            )
+        if "phone_verification_code_hash" not in patient_cols:
+            conn.execute(
+                text("ALTER TABLE patients ADD COLUMN phone_verification_code_hash VARCHAR(128)")
+            )
+        if "phone_verification_requested_at" not in patient_cols:
+            conn.execute(
+                text("ALTER TABLE patients ADD COLUMN phone_verification_requested_at TIMESTAMP WITH TIME ZONE")
+            )
+        if "phone_verification_expires_at" not in patient_cols:
+            conn.execute(
+                text("ALTER TABLE patients ADD COLUMN phone_verification_expires_at TIMESTAMP WITH TIME ZONE")
+            )
+
+    if "devices" in existing_tables:
+        device_cols = {col["name"] for col in inspector.get_columns("devices")}
+        if "sim_phone_number" not in device_cols:
+            conn.execute(text("ALTER TABLE devices ADD COLUMN sim_phone_number VARCHAR(32)"))
+        device_indexes = {ix["name"] for ix in inspector.get_indexes("devices")}
+        if "uq_devices_single_patient_assignment" not in device_indexes:
+            dup_count = conn.execute(
+                text(
+                    "SELECT COUNT(*) FROM ("
+                    "SELECT patient_id FROM devices "
+                    "WHERE patient_id IS NOT NULL "
+                    "GROUP BY patient_id HAVING COUNT(*) > 1"
+                    ") dup"
+                )
+            ).scalar()
+            if not dup_count:
+                conn.execute(
+                    text(
+                        "CREATE UNIQUE INDEX IF NOT EXISTS uq_devices_single_patient_assignment "
+                        "ON devices (patient_id) WHERE patient_id IS NOT NULL"
+                    )
+                )
+
+    if "patient_messages" in existing_tables:
+        msg_cols = {col["name"] for col in inspector.get_columns("patient_messages")}
+        if "lease_expires_at" not in msg_cols:
+            conn.execute(
+                text("ALTER TABLE patient_messages ADD COLUMN lease_expires_at TIMESTAMP WITH TIME ZONE")
+            )
+            conn.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS ix_patient_messages_lease_expires_at "
+                    "ON patient_messages (lease_expires_at)"
+                )
+            )
+        if "lease_token" not in msg_cols:
+            conn.execute(
+                text("ALTER TABLE patient_messages ADD COLUMN lease_token VARCHAR(64)")
+            )
+        if "raw_sender_phone" not in msg_cols:
+            conn.execute(
+                text("ALTER TABLE patient_messages ADD COLUMN raw_sender_phone VARCHAR(64)")
+            )
+        if "sms_encoding" not in msg_cols:
+            conn.execute(
+                text("ALTER TABLE patient_messages ADD COLUMN sms_encoding VARCHAR(16)")
+            )
+        if "concat_ref" not in msg_cols:
+            conn.execute(
+                text("ALTER TABLE patient_messages ADD COLUMN concat_ref INTEGER")
+            )
+        if "total_segments" not in msg_cols:
+            conn.execute(
+                text("ALTER TABLE patient_messages ADD COLUMN total_segments INTEGER NOT NULL DEFAULT 1")
+            )
+        if "segments_accepted" not in msg_cols:
+            conn.execute(
+                text("ALTER TABLE patient_messages ADD COLUMN segments_accepted INTEGER NOT NULL DEFAULT 0")
+            )
+        if "segments_delivered" not in msg_cols:
+            conn.execute(
+                text("ALTER TABLE patient_messages ADD COLUMN segments_delivered INTEGER NOT NULL DEFAULT 0")
+            )
+
+    if "patient_message_segments" in existing_tables:
+        seg_cols = {col["name"] for col in inspector.get_columns("patient_message_segments")}
+        if "external_message_id" not in seg_cols:
+            conn.execute(
+                text("ALTER TABLE patient_message_segments ADD COLUMN external_message_id VARCHAR(128)")
+            )
+            conn.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS ix_patient_message_segments_external_message_id "
+                    "ON patient_message_segments (external_message_id)"
+                )
+            )
+        if "segment_body" not in seg_cols:
+            conn.execute(
+                text("ALTER TABLE patient_message_segments ADD COLUMN segment_body TEXT")
+            )
+
+
+# ---------------------------------------------------------------------------
 # DB initialisation
 # ---------------------------------------------------------------------------
 async def init_db() -> None:
     """
-    Create all tables that are registered on ``Base.metadata``.
+    Create all tables that are registered on ``Base.metadata`` and safely apply
+    additive column extensions for existing tables without touching existing rows.
 
     Call this once during application startup.  It is a no-op if the
-    tables already exist (``checkfirst=True`` via ``create_all``).
+    tables and columns already exist.
     """
     # Import here to ensure all models are registered before we call
     # create_all.  The models __init__ does the heavy lifting.
@@ -90,8 +223,9 @@ async def init_db() -> None:
 
     async with async_engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        await conn.run_sync(_ensure_sms_columns_sync)
 
-    log.info("Database tables created / verified.")
+    log.info("Database tables and schema extensions verified.")
 
 
 # ---------------------------------------------------------------------------

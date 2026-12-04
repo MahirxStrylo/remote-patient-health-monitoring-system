@@ -99,6 +99,7 @@ class Settings(BaseSettings):
     # ------------------------------------------------------------------ #
     STALE_READING_THRESHOLD_MINUTES: int = 60
     MAX_ECG_SAMPLES_PER_BATCH: int = 10_000
+    DEFAULT_PHONE_COUNTRY_CODE: str = "+880"
 
     # ------------------------------------------------------------------ #
     # Metadata

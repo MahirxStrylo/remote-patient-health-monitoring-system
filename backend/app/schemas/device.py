@@ -7,7 +7,14 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+
+from app.utils.phone import normalize_phone_e164
+
+
+def _normalize_sim_phone(v: Optional[str]) -> Optional[str]:
+    return normalize_phone_e164(v, strict=True)
 
 
 class DeviceCreate(BaseModel):
@@ -15,15 +22,27 @@ class DeviceCreate(BaseModel):
 
     device_id: str = Field(..., min_length=1, max_length=128, description="Unique hardware identifier (e.g. 'ESP32-001').")
     description: Optional[str] = Field(None, max_length=255)
+    sim_phone_number: Optional[str] = Field(None, max_length=32, description="SIM800L GSM SIM phone number installed in this device.")
     patient_id: Optional[int] = Field(None, description="Database PK of the patient to assign this device to.")
+
+    @field_validator("sim_phone_number", mode="before")
+    @classmethod
+    def validate_sim_phone(cls, v: Optional[str]) -> Optional[str]:
+        return _normalize_sim_phone(v)
 
 
 class DeviceUpdate(BaseModel):
     """All fields are optional – only provided fields are changed."""
 
     description: Optional[str] = Field(None, max_length=255)
+    sim_phone_number: Optional[str] = Field(None, max_length=32)
     patient_id: Optional[int] = None
     is_active: Optional[bool] = None
+
+    @field_validator("sim_phone_number", mode="before")
+    @classmethod
+    def validate_sim_phone(cls, v: Optional[str]) -> Optional[str]:
+        return _normalize_sim_phone(v)
 
 
 class DevicePublic(BaseModel):
@@ -34,6 +53,7 @@ class DevicePublic(BaseModel):
     id: int
     device_id: str
     description: Optional[str] = None
+    sim_phone_number: Optional[str] = None
     patient_id: Optional[int] = None
     is_active: bool
     api_key_prefix: Optional[str] = None

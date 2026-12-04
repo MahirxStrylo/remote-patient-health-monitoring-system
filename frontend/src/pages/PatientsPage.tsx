@@ -84,16 +84,27 @@ function AddPatientModal({ onClose }: { onClose: () => void }) {
             />
           </div>
 
-          <div>
-            <label className="label">Age (Years)</label>
-            <input
-              className="input font-mono"
-              type="number"
-              placeholder="e.g. 52"
-              min={1}
-              max={120}
-              onChange={e => setForm(f => ({ ...f, age: e.target.value ? parseInt(e.target.value) : undefined }))}
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="label">Age (Years)</label>
+              <input
+                className="input font-mono"
+                type="number"
+                placeholder="e.g. 52"
+                min={1}
+                max={120}
+                onChange={e => setForm(f => ({ ...f, age: e.target.value ? parseInt(e.target.value) : undefined }))}
+              />
+            </div>
+
+            <div>
+              <label className="label">Mobile Phone (SMS)</label>
+              <input
+                className="input font-mono"
+                placeholder="e.g. +8801712345678"
+                onChange={e => setForm(f => ({ ...f, phone_number: e.target.value || undefined }))}
+              />
+            </div>
           </div>
 
           <div>
@@ -216,6 +227,7 @@ export default function PatientsPage() {
                 <tr className="border-b border-charcoal-700/60 text-slate-400 text-left bg-navy-950/40">
                   <th className="px-5 py-3 font-semibold uppercase tracking-wider">Patient Code</th>
                   <th className="px-5 py-3 font-semibold uppercase tracking-wider">Full Name</th>
+                  <th className="px-5 py-3 font-semibold uppercase tracking-wider hidden sm:table-cell">Phone (SMS)</th>
                   <th className="px-5 py-3 font-semibold uppercase tracking-wider hidden md:table-cell">Age</th>
                   <th className="px-5 py-3 font-semibold uppercase tracking-wider hidden lg:table-cell">Hardware Node</th>
                   <th className="px-5 py-3 font-semibold uppercase tracking-wider hidden sm:table-cell">Enrolled</th>
@@ -236,13 +248,29 @@ export default function PatientsPage() {
                     <td className="px-5 py-3.5 font-medium text-slate-200">
                       {p.full_name}
                     </td>
+                    <td className="px-5 py-3.5 text-slate-300 font-mono hidden sm:table-cell">
+                      <div className="flex items-center gap-1.5">
+                        <span>{p.phone_number || <span className="text-slate-500 italic">Not set</span>}</span>
+                        {p.phone_number && (
+                          <span
+                            className={`text-[10px] font-sans px-1.5 py-0.2 rounded ${
+                              p.phone_verified
+                                ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                                : 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
+                            }`}
+                          >
+                            {p.phone_verified ? 'Verified' : 'Unverified'}
+                          </span>
+                        )}
+                      </div>
+                    </td>
                     <td className="px-5 py-3.5 text-slate-400 font-mono hidden md:table-cell">
                       {p.age ? `${p.age} yrs` : '—'}
                     </td>
                     <td className="px-5 py-3.5 text-slate-300 hidden lg:table-cell">
                       <span className="inline-flex items-center gap-1 font-mono text-[11px] bg-charcoal-800/80 px-2 py-0.5 rounded border border-charcoal-700">
                         <Radio className="w-3 h-3 text-emerald-400" />
-                        {p.device?.device_id || (p.patient_id === 'P001' ? 'ESP32-001' : 'None')}
+                        {p.device?.device_id || 'Unassigned'}
                       </span>
                     </td>
                     <td className="px-5 py-3.5 text-slate-500 text-[11px] hidden sm:table-cell">

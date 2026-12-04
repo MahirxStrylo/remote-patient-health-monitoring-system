@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.session import get_db
+from app.models.device import Device
 from app.models.doctor import DoctorUser
 from app.schemas.device import (
     DeviceCreate,
@@ -28,6 +29,7 @@ from app.services.prescription_service import (
     get_device_inbox,
 )
 from app.security.auth import get_current_active_doctor
+from app.security.device_auth import get_authenticated_device
 from app.services.device_service import (
     create_device,
     get_device_by_device_id,
@@ -73,6 +75,7 @@ async def register_new_device(
         id=device.id,
         device_id=device.device_id,
         description=device.description,
+        sim_phone_number=device.sim_phone_number,
         patient_id=device.patient_id,
         is_active=device.is_active,
         api_key_prefix=device.api_key_prefix,
@@ -179,13 +182,15 @@ async def revoke_device_api_key(
 )
 async def retrieve_device_inbox(
     device_id: str,
+    device: Device = Depends(get_authenticated_device),
     db: AsyncSession = Depends(get_db),
 ) -> DeviceInboxResponse:
     """
     Device calls this endpoint periodically (e.g. every 30s) to poll for pending prescriptions.
     Messages in 'Pending' status are marked 'Delivered' upon fetch.
+    Requires authenticated device identity matching device_id.
     """
-    return await get_device_inbox(db, device_id)
+    return await get_device_inbox(db, device.device_id)
 
 
 @router.post(
@@ -196,11 +201,13 @@ async def retrieve_device_inbox(
 async def acknowledge_device_message(
     device_id: str,
     payload: DeviceAcknowledgeRequest,
+    device: Device = Depends(get_authenticated_device),
     db: AsyncSession = Depends(get_db),
 ) -> DeviceAcknowledgeResponse:
     """
     Device calls this endpoint when the patient presses the CONFIRM push button on hardware / Wokwi.
     Transitions prescription status to 'Acknowledged' and sets timestamp.
+    Requires authenticated device identity matching device_id.
     """
-    return await acknowledge_prescription(db, device_id, payload.message_id)
+    return await acknowledge_prescription(db, device.device_id, payload.message_id)
 

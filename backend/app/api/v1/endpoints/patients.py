@@ -21,7 +21,13 @@ from app.services.prescription_service import (
     create_prescription,
     get_patient_prescriptions,
 )
-from app.schemas.patient import PatientCreate, PatientPublic, PatientUpdate
+from app.schemas.patient import (
+    PatientCreate,
+    PatientPhoneVerificationResponse,
+    PatientPhoneVerifyRequest,
+    PatientPublic,
+    PatientUpdate,
+)
 from app.schemas.vitals import VitalReadingPublic
 from app.security.auth import get_current_active_doctor
 from app.services.ecg_service import get_patient_ecg_recordings
@@ -29,7 +35,10 @@ from app.services.patient_service import (
     create_patient,
     get_patient_by_pid,
     get_patients,
+    request_patient_phone_verification,
+    unverify_patient_phone,
     update_patient,
+    verify_patient_phone,
 )
 
 router = APIRouter(prefix="/patients", tags=["Patients"])
@@ -125,6 +134,70 @@ async def update_patient_info(
             detail=f"Patient {patient_id!r} not found.",
         )
     return await update_patient(db, patient, data, actor_id=doctor.username)
+
+
+@router.post(
+    "/{patient_id}/phone/request-verification",
+    response_model=PatientPhoneVerificationResponse,
+    summary="Send SMS verification challenge to confirm patient phone reachability",
+)
+async def request_phone_verification(
+    patient_id: str,
+    db: AsyncSession = Depends(get_db),
+    doctor: DoctorUser = Depends(get_current_active_doctor),
+) -> PatientPhoneVerificationResponse:
+    """
+    Generates a temporary 6-digit verification challenge and queues it as an outgoing SMS
+    if an active ESP32 + SIM800L device is assigned to the patient.
+    """
+    patient = await get_patient_by_pid(db, patient_id)
+    if not patient:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Patient {patient_id!r} not found.",
+        )
+    return await request_patient_phone_verification(db, patient, doctor)
+
+
+@router.post(
+    "/{patient_id}/phone/verify",
+    response_model=PatientPhoneVerificationResponse,
+    summary="Confirm patient registered phone number verification",
+)
+async def verify_phone(
+    patient_id: str,
+    data: PatientPhoneVerifyRequest,
+    db: AsyncSession = Depends(get_db),
+    doctor: DoctorUser = Depends(get_current_active_doctor),
+) -> PatientPhoneVerificationResponse:
+    """Verify patient's registered phone number by in-clinic check or patient OTP readback."""
+    patient = await get_patient_by_pid(db, patient_id)
+    if not patient:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Patient {patient_id!r} not found.",
+        )
+    return await verify_patient_phone(db, patient, doctor, data)
+
+
+@router.post(
+    "/{patient_id}/phone/unverify",
+    response_model=PatientPhoneVerificationResponse,
+    summary="Revoke patient phone verification status",
+)
+async def revoke_phone_verification(
+    patient_id: str,
+    db: AsyncSession = Depends(get_db),
+    doctor: DoctorUser = Depends(get_current_active_doctor),
+) -> PatientPhoneVerificationResponse:
+    """Revoke phone verification badge on patient record."""
+    patient = await get_patient_by_pid(db, patient_id)
+    if not patient:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Patient {patient_id!r} not found.",
+        )
+    return await unverify_patient_phone(db, patient, doctor)
 
 
 @router.get("/{patient_id}/readings", response_model=List[VitalReadingPublic])

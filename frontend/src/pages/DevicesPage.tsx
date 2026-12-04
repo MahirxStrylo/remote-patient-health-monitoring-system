@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  Cpu, Plus, AlertCircle, X, CheckCircle, Clock, WifiOff, Copy, Eye, EyeOff, RotateCw, ShieldAlert, Key, Radio
+  Cpu, Plus, AlertCircle, X, CheckCircle, Clock, WifiOff, Copy, Eye, EyeOff, RotateCw, ShieldAlert, Key, Radio, Edit3, Smartphone
 } from 'lucide-react';
 import { api } from '../services/api';
-import type { Device, DeviceCreate, DeviceKeyRotateResponse } from '../types';
+import type { Device, DeviceCreate, DeviceUpdate, DeviceKeyRotateResponse } from '../types';
 import { formatDistanceToNow, differenceInMinutes } from 'date-fns';
 
 function DeviceStatusBadge({ lastSeen, isActive }: { lastSeen: string | null; isActive: boolean }) {
@@ -127,6 +127,16 @@ function AddDeviceModal({ onClose, onCreated }: { onClose: () => void; onCreated
             />
           </div>
 
+          <div>
+            <label className="label">SIM800L SIM Phone Number (Optional)</label>
+            <input
+              className="input font-mono"
+              placeholder="e.g. +8801812345678"
+              onChange={e => setForm(f => ({ ...f, sim_phone_number: e.target.value || undefined }))}
+            />
+            <span className="text-[10px] text-slate-500 mt-1 block">Phone number of SIM card inserted inside SIM800L GSM modem.</span>
+          </div>
+
           <div className="flex gap-3 pt-3 border-t border-charcoal-700/60">
             <button type="button" className="btn-secondary flex-1" onClick={onClose}>Cancel</button>
             <button
@@ -143,9 +153,114 @@ function AddDeviceModal({ onClose, onCreated }: { onClose: () => void; onCreated
   );
 }
 
+function EditDeviceModal({ device, onClose }: { device: Device; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [form, setForm] = useState<DeviceUpdate>({
+    description: device.description ?? '',
+    sim_phone_number: device.sim_phone_number ?? '',
+    patient_id: device.patient_id,
+    is_active: device.is_active,
+  });
+  const [error, setError] = useState('');
+
+  const { data: patientsData } = useQuery({
+    queryKey: ['patients-for-device-edit'],
+    queryFn: () => api.getPatients({ size: 200 }),
+  });
+
+  const mutation = useMutation({
+    mutationFn: () =>
+      api.updateDevice(device.device_id, {
+        description: form.description?.trim() || undefined,
+        sim_phone_number: form.sim_phone_number?.trim() || null,
+        patient_id: form.patient_id ?? null,
+        is_active: form.is_active,
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['devices'] });
+      qc.invalidateQueries({ queryKey: ['conversations'] });
+      onClose();
+    },
+    onError: (e: any) => setError(e.response?.data?.detail || e.message || 'Failed to update device.'),
+  });
+
+  return (
+    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+      <div className="card w-full max-w-md shadow-2xl border border-charcoal-700/80 bg-navy-900/95">
+        <div className="flex items-center justify-between pb-3.5 mb-4 border-b border-charcoal-700/60">
+          <div>
+            <h2 className="text-slate-100 font-semibold text-base flex items-center gap-2">
+              <Edit3 className="w-4 h-4 text-cyan-400" />
+              Configure Device {device.device_id}
+            </h2>
+            <p className="text-slate-400 text-xs mt-0.5">Bind registered patient and SIM800L phone number.</p>
+          </div>
+          <button onClick={onClose} className="p-1 rounded text-slate-400 hover:text-slate-200">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {error && (
+          <div className="text-rose-400 text-xs mb-4 p-3 bg-rose-950/40 border border-rose-500/40 rounded-lg">
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={e => { e.preventDefault(); mutation.mutate(); }} className="space-y-4">
+          <div>
+            <label className="label">Assigned Patient</label>
+            <select
+              className="input text-xs"
+              value={form.patient_id ?? ''}
+              onChange={e => setForm(f => ({ ...f, patient_id: e.target.value ? Number(e.target.value) : null }))}
+            >
+              <option value="">Unassigned</option>
+              {patientsData?.items.map(p => (
+                <option key={p.id} value={p.id}>
+                  {p.patient_id} — {p.full_name} {p.phone_number ? `(${p.phone_number})` : ''}
+                </option>
+              ))}
+            </select>
+            <span className="text-[10px] text-slate-500 mt-1 block">
+              Enforces one registered ESP32/SIM800L device per patient. Unassign an existing device before reassigning.
+            </span>
+          </div>
+
+          <div>
+            <label className="label">SIM800L SIM Phone Number</label>
+            <input
+              className="input font-mono text-xs"
+              placeholder="e.g. +8801812345678"
+              value={form.sim_phone_number ?? ''}
+              onChange={e => setForm(f => ({ ...f, sim_phone_number: e.target.value }))}
+            />
+          </div>
+
+          <div>
+            <label className="label">Location / Description</label>
+            <input
+              className="input text-xs"
+              value={form.description ?? ''}
+              onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
+            />
+          </div>
+
+          <div className="flex gap-3 pt-3 border-t border-charcoal-700/60">
+            <button type="button" className="btn-secondary flex-1 text-xs" onClick={onClose}>Cancel</button>
+            <button type="submit" className="btn-primary flex-1 text-xs" disabled={mutation.isPending}>
+              {mutation.isPending ? 'Saving…' : 'Save Configuration'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 export default function DevicesPage() {
   const qc = useQueryClient();
   const [showAdd, setShowAdd] = useState(false);
+  const [editingDevice, setEditingDevice] = useState<Device | null>(null);
   const [newDeviceKey, setNewDeviceKey] = useState<{ deviceId: string; plainKey: string } | null>(null);
   const [rotatedKey, setRotatedKey] = useState<DeviceKeyRotateResponse | null>(null);
 
@@ -289,6 +404,12 @@ export default function DevicesPage() {
                       ) : (
                         <span className="text-slate-500 italic">Unassigned</span>
                       )}
+                      {d.sim_phone_number && (
+                        <div className="text-[11px] text-slate-400 font-mono mt-0.5 flex items-center gap-1">
+                          <Smartphone className="w-3 h-3 text-emerald-400" />
+                          {d.sim_phone_number}
+                        </div>
+                      )}
                     </td>
 
                     <td className="px-5 py-3.5 text-slate-400 text-[11px] hidden lg:table-cell font-mono">
@@ -296,6 +417,15 @@ export default function DevicesPage() {
                     </td>
 
                     <td className="px-5 py-3.5 text-right space-x-2">
+                      <button
+                        onClick={() => setEditingDevice(d)}
+                        className="btn-secondary text-xs py-1 px-2.5 inline-flex items-center gap-1"
+                        title="Edit assignment and SIM phone number"
+                      >
+                        <Edit3 className="w-3 h-3 text-emerald-400" />
+                        Configure
+                      </button>
+
                       <button
                         onClick={() => handleRotate(d)}
                         className="btn-secondary text-xs py-1 px-2.5 inline-flex items-center gap-1"
@@ -333,6 +463,12 @@ export default function DevicesPage() {
             }
             setShowAdd(false);
           }}
+        />
+      )}
+      {editingDevice && (
+        <EditDeviceModal
+          device={editingDevice}
+          onClose={() => setEditingDevice(null)}
         />
       )}
     </div>

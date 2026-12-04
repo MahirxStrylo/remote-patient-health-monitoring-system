@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
   Users, Cpu, Activity, Upload, AlertCircle, Clock, ChevronRight,
-  Plus, FileText, Heart, ShieldCheck, Radio, CheckCircle, ArrowUpRight
+  Plus, FileText, Heart, ShieldCheck, Radio, CheckCircle, ArrowUpRight, MessageSquare
 } from 'lucide-react';
 import { api } from '../services/api';
 import { formatDistanceToNow, format } from 'date-fns';
@@ -102,7 +102,11 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <Link to="/communication" className="btn-secondary text-xs py-2 px-3">
+            <MessageSquare className="w-3.5 h-3.5 text-cyan-400" />
+            Patient Communication
+          </Link>
           <Link to="/prescriptions" className="btn-primary text-xs py-2 px-3">
             <Plus className="w-3.5 h-3.5" />
             Issue Prescription

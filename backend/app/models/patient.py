@@ -4,9 +4,10 @@ Patient ORM model.
 """
 from __future__ import annotations
 
+from datetime import datetime
 from typing import TYPE_CHECKING, List, Optional
 
-from sqlalchemy import Boolean, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base, TimestampMixin
@@ -15,6 +16,7 @@ if TYPE_CHECKING:
     from app.models.audit import DoctorNote
     from app.models.device import Device
     from app.models.ecg import ECGSession
+    from app.models.message import PatientMessage
     from app.models.prescription import Prescription
     from app.models.vitals import VitalReading
 
@@ -30,6 +32,26 @@ class Patient(TimestampMixin, Base):
     )
     full_name: Mapped[str] = mapped_column(String(255), nullable=False)
     age: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    phone_number: Mapped[Optional[str]] = mapped_column(
+        String(32), nullable=True, index=True
+    )
+    phone_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    phone_verified_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    phone_verified_by: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    phone_verification_method: Mapped[Optional[str]] = mapped_column(
+        String(64), nullable=True
+    )
+    phone_verification_code_hash: Mapped[Optional[str]] = mapped_column(
+        String(128), nullable=True
+    )
+    phone_verification_requested_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    phone_verification_expires_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     is_archived: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
@@ -64,6 +86,22 @@ class Patient(TimestampMixin, Base):
         cascade="all, delete-orphan",
         lazy="selectin",
     )
+    messages: Mapped[List["PatientMessage"]] = relationship(
+        "PatientMessage",
+        back_populates="patient",
+        cascade="all, delete-orphan",
+        lazy="noload",
+    )
+
+    @property
+    def device(self) -> Optional["Device"]:
+        """Return the active (or single registered) hardware device bound to this patient."""
+        if not self.devices:
+            return None
+        for d in self.devices:
+            if d.is_active:
+                return d
+        return self.devices[0]
 
     # Backwards compatibility property
     @property

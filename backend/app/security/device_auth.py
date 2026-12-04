@@ -19,9 +19,12 @@ import secrets
 from datetime import datetime, timezone
 from typing import Optional, Tuple
 
+from fastapi import Depends, Header, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.database.session import get_db
+from app.models.audit import AuditEvent
 from app.models.device import Device
 
 logger = logging.getLogger(__name__)
@@ -106,3 +109,70 @@ async def get_device_from_api_key(
     # All devices must present a standard rhm_<key_id>_<secret> key.
     logger.warning("Rejected invalid or non-prefixed API key format.")
     return None
+
+
+async def get_authenticated_device(
+    device_id: str,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    x_device_api_key: str = Header(
+        ...,
+        alias="X-Device-API-Key",
+        description="Device API key issued at registration (rhm_<key_id>_<secret>).",
+    ),
+) -> Device:
+    """
+    FastAPI dependency for authenticated device endpoints scoped to ``/{device_id}/...``.
+
+    Enforces:
+    1. Valid, active, non-revoked ``X-Device-API-Key``.
+    2. Exact match between the API key owner's ``device_id`` and the URL ``device_id``.
+    3. Device active flag is True.
+    """
+    client_ip = request.client.host if request.client else None
+    device = await get_device_from_api_key(x_device_api_key, db)
+
+    if not device:
+        audit = AuditEvent(
+            event_type="auth_failed",
+            actor_type="device",
+            actor_id=device_id,
+            resource_type="device",
+            resource_id=device_id,
+            detail="Failed device messaging authentication: invalid, missing, or revoked API key.",
+            ip_address=client_ip,
+        )
+        db.add(audit)
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or revoked device API key.",
+        )
+
+    if device.device_id != device_id:
+        audit = AuditEvent(
+            event_type="device_identity_mismatch",
+            actor_type="device",
+            actor_id=device.device_id,
+            resource_type="device",
+            resource_id=device_id,
+            detail=(
+                f"Device identity mismatch: API key for {device.device_id!r} "
+                f"attempted access to {device_id!r}."
+            ),
+            ip_address=client_ip,
+        )
+        db.add(audit)
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Device identity mismatch: API key does not belong to this device.",
+        )
+
+    if not device.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Device {device.device_id!r} is disabled.",
+        )
+
+    return device

@@ -1,12 +1,13 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   FileText, Plus, Search, CheckCircle, Clock, AlertCircle, X,
-  Radio, Send, Monitor, Eye
+  Radio, Send, Monitor, Eye, MessageSquare
 } from 'lucide-react';
 import { api } from '../services/api';
 import type { Prescription, PrescriptionCreate } from '../types';
 import { format } from 'date-fns';
+import { analyzeSmsComposer, formatPrescriptionSms } from '../utils/sms';
 
 function StatusBadge({ status }: {
   status: Prescription['status'];
@@ -82,7 +83,13 @@ function LCDScreen({ page, prescription }: { page: number; prescription: Partial
   );
 }
 
-function CreatePrescriptionModal({ onClose }: { onClose: () => void }) {
+function CreatePrescriptionModal({
+  onClose,
+  onCreated,
+}: {
+  onClose: () => void;
+  onCreated: (rx: Prescription) => void;
+}) {
   const qc = useQueryClient();
   const [selectedPatientId, setSelectedPatientId] = useState<string>('');
   const [form, setForm] = useState<PrescriptionCreate>({
@@ -94,6 +101,7 @@ function CreatePrescriptionModal({ onClose }: { onClose: () => void }) {
     instructions: '',
     follow_up_date: '',
   });
+  const [sendSms, setSendSms] = useState<boolean>(true);
   const [error, setError] = useState('');
   const [previewPage, setPreviewPage] = useState<number>(1);
 
@@ -116,16 +124,23 @@ function CreatePrescriptionModal({ onClose }: { onClose: () => void }) {
     return devicesData.find(d => d.patient_id === selectedPatient.id);
   }, [selectedPatient, devicesData]);
 
+  const smsPreview = useMemo(() => formatPrescriptionSms(form), [form]);
+  const smsAnalysis = useMemo(() => analyzeSmsComposer(smsPreview), [smsPreview]);
+
   const mutation = useMutation({
     mutationFn: (data: PrescriptionCreate) => {
       const pid = selectedPatient?.patient_id || selectedPatientId;
       return api.createPrescription(pid, {
         ...data,
         device_id: assignedDevice?.id || null,
+        send_sms: sendSms,
       });
     },
-    onSuccess: () => {
+    onSuccess: (createdRx) => {
       qc.invalidateQueries({ queryKey: ['prescriptions'] });
+      qc.invalidateQueries({ queryKey: ['conversations'] });
+      qc.invalidateQueries({ queryKey: ['messages'] });
+      onCreated(createdRx);
       onClose();
     },
     onError: (e: any) => {
@@ -277,6 +292,67 @@ function CreatePrescriptionModal({ onClose }: { onClose: () => void }) {
                 onChange={e => setForm(f => ({ ...f, follow_up_date: e.target.value }))}
               />
             </div>
+          </div>
+
+          {/* SMS Bridge Toggle & Compact Live Preview */}
+          <div className="pt-2 space-y-2">
+            <label className="flex items-start gap-2.5 cursor-pointer select-none p-2.5 rounded-lg bg-cyan-500/5 border border-cyan-500/25 hover:border-cyan-500/40 transition-colors">
+              <input
+                type="checkbox"
+                checked={sendSms}
+                onChange={e => setSendSms(e.target.checked)}
+                className="mt-0.5 rounded border-slate-300 dark:border-charcoal-600 text-cyan-600 focus:ring-cyan-500"
+              />
+              <div className="flex-1 min-w-0">
+                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                  <MessageSquare className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
+                  Send prescription to patient&apos;s phone via SMS (SIM800L)
+                </span>
+                <span className="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  Queues an outbound GSM SMS through the patient&apos;s assigned ESP32 + SIM800L unit. Prescription still saves if SMS cannot be queued.
+                </span>
+              </div>
+            </label>
+
+            {sendSms && (
+              <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-charcoal-800/50 border border-slate-200 dark:border-charcoal-700 space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="font-semibold text-slate-600 dark:text-slate-300">
+                    Outbound SMS Preview
+                  </span>
+                  {smsPreview && (
+                    <span
+                      className={`font-mono ${
+                        smsAnalysis.encoding === 'UNSUPPORTED' || smsAnalysis.charCount > 1600
+                          ? 'text-rose-600 dark:text-rose-400 font-semibold'
+                          : 'text-cyan-600 dark:text-cyan-400'
+                      }`}
+                    >
+                      {smsAnalysis.charCount} chars · {smsAnalysis.encoding} · {smsAnalysis.segments} segment{smsAnalysis.segments === 1 ? '' : 's'}
+                    </span>
+                  )}
+                </div>
+                <div className="text-xs font-mono text-slate-800 dark:text-slate-200 bg-white dark:bg-navy-950/60 px-2.5 py-2 rounded border border-slate-200/80 dark:border-charcoal-700/70 break-words">
+                  {smsPreview || (
+                    <span className="text-slate-400 italic">
+                      Enter medication and regimen fields above to preview the SMS…
+                    </span>
+                  )}
+                </div>
+                {smsAnalysis.encoding === 'UNSUPPORTED' && (
+                  <p className="text-[11px] text-rose-600 dark:text-rose-400">
+                    Contains non-BMP character ({smsAnalysis.unsupportedChar}) unsupported by SIM800L UCS-2; prescription will save without SMS.
+                  </p>
+                )}
+                {selectedPatient && (!selectedPatient.phone_number || !assignedDevice || !assignedDevice.is_active) && (
+                  <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                    {!selectedPatient.phone_number
+                      ? 'Note: Selected patient has no phone number registered — prescription will save cleanly, SMS queue will report missing phone.'
+                      : 'Note: Selected patient has no active SIM800L device assigned — prescription will save cleanly, SMS queue will report missing active device.'}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
           {/* 20x4 LCD Preview */}
@@ -500,6 +576,39 @@ export default function PrescriptionsPage() {
   const [statusFilter, setStatusFilter] = useState<string>('All');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [selectedPrescription, setSelectedPrescription] = useState<Prescription | null>(null);
+  const [dispatchToast, setDispatchToast] = useState<{
+    variant: 'success' | 'warning' | 'info';
+    title: string;
+    detail?: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!dispatchToast) return;
+    const timer = window.setTimeout(() => setDispatchToast(null), 9000);
+    return () => window.clearTimeout(timer);
+  }, [dispatchToast]);
+
+  const handlePrescriptionCreated = (rx: Prescription) => {
+    if (rx.sms_queued) {
+      setDispatchToast({
+        variant: 'success',
+        title: `Prescription #${rx.id} saved and SIM800L SMS queued`,
+        detail: rx.sms_message_ref ? `Outbound message ref: ${rx.sms_message_ref}` : undefined,
+      });
+    } else if (rx.sms_error) {
+      setDispatchToast({
+        variant: 'warning',
+        title: `Prescription #${rx.id} saved, but SMS was not queued`,
+        detail: rx.sms_error,
+      });
+    } else {
+      setDispatchToast({
+        variant: 'info',
+        title: `Prescription #${rx.id} saved to clinical directives`,
+        detail: 'Outbound SIM800L SMS dispatch was disabled for this prescription.',
+      });
+    }
+  };
 
   const { data, isLoading } = useQuery({
     queryKey: ['prescriptions', statusFilter],
@@ -553,6 +662,43 @@ export default function PrescriptionsPage() {
           Issue Prescription
         </button>
       </div>
+
+      {dispatchToast && (
+        <div
+          role="status"
+          className={`p-3.5 rounded-lg border flex items-start justify-between gap-3 text-xs ${
+            dispatchToast.variant === 'success'
+              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+              : dispatchToast.variant === 'warning'
+              ? 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300'
+              : 'bg-cyan-500/10 border-cyan-500/30 text-cyan-700 dark:text-cyan-300'
+          }`}
+        >
+          <div className="flex items-start gap-2.5">
+            {dispatchToast.variant === 'success' ? (
+              <CheckCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
+            ) : dispatchToast.variant === 'warning' ? (
+              <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
+            ) : (
+              <MessageSquare className="w-4 h-4 mt-0.5 flex-shrink-0" />
+            )}
+            <div>
+              <div className="font-semibold">{dispatchToast.title}</div>
+              {dispatchToast.detail && (
+                <div className="mt-0.5 opacity-90 font-mono text-[11px]">{dispatchToast.detail}</div>
+              )}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDispatchToast(null)}
+            className="text-current opacity-70 hover:opacity-100"
+            aria-label="Dismiss status message"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="stat-card">
@@ -698,7 +844,12 @@ export default function PrescriptionsPage() {
         )}
       </div>
 
-      {showCreateModal && <CreatePrescriptionModal onClose={() => setShowCreateModal(false)} />}
+      {showCreateModal && (
+        <CreatePrescriptionModal
+          onClose={() => setShowCreateModal(false)}
+          onCreated={handlePrescriptionCreated}
+        />
+      )}
       {selectedPrescription && (
         <PrescriptionDetailModal
           prescription={selectedPrescription}

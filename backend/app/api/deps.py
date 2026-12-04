@@ -17,8 +17,11 @@ from app.security.auth import (  # noqa: F401
     require_admin,
 )
 
-# Re-export device API-key dependency
-from app.security.device_auth import get_device_from_api_key as get_device_from_api_key  # noqa: F401
+# Re-export device API-key dependencies
+from app.security.device_auth import (  # noqa: F401
+    get_authenticated_device,
+    get_device_from_api_key,
+)
 
 __all__ = [
     "get_db",
@@ -26,4 +29,5 @@ __all__ = [
     "get_current_active_doctor",
     "require_admin",
     "get_device_from_api_key",
+    "get_authenticated_device",
 ]

@@ -105,3 +105,52 @@ async def test_revoke_device_api_key(client: AsyncClient, auth_headers, test_dev
     }
     resp = await client.post("/api/v1/ingest", json=payload, headers={"X-Device-API-Key": key})
     assert resp.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_one_device_per_patient_enforcement(
+    client: AsyncClient, auth_headers, test_device, test_patient
+):
+    """Enforce one registered ESP32/SIM800L device per patient consistently across create & update."""
+    dev1, _ = test_device
+
+    # Attempting to register a second device bound to test_patient -> 409 Conflict
+    r_dup_create = await client.post(
+        "/api/v1/devices",
+        json={"device_id": "ESP32-SECOND-02", "patient_id": test_patient.id},
+        headers=auth_headers,
+    )
+    assert r_dup_create.status_code == 409
+
+    # Register an unassigned device -> 201 Created
+    r_pool = await client.post(
+        "/api/v1/devices",
+        json={"device_id": "ESP32-SPARE-03"},
+        headers=auth_headers,
+    )
+    assert r_pool.status_code == 201
+
+    # Trying to assign spare device to already-paired patient -> 409 Conflict
+    r_dup_patch = await client.patch(
+        "/api/v1/devices/ESP32-SPARE-03",
+        json={"patient_id": test_patient.id},
+        headers=auth_headers,
+    )
+    assert r_dup_patch.status_code == 409
+
+    # Unassigning old device allows pairing replacement cleanly
+    r_unassign = await client.patch(
+        f"/api/v1/devices/{dev1.device_id}",
+        json={"patient_id": None},
+        headers=auth_headers,
+    )
+    assert r_unassign.status_code == 200
+    assert r_unassign.json()["patient_id"] is None
+
+    r_reassign = await client.patch(
+        "/api/v1/devices/ESP32-SPARE-03",
+        json={"patient_id": test_patient.id, "sim_phone_number": "+8801800001122"},
+        headers=auth_headers,
+    )
+    assert r_reassign.status_code == 200
+    assert r_reassign.json()["patient_id"] == test_patient.id

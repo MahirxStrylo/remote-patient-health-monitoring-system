@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from typing import List, Optional, Tuple
 
 from fastapi import HTTPException, status
+from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -18,6 +19,7 @@ from app.models.device import Device
 from app.models.doctor import DoctorUser
 from app.models.patient import Patient
 from app.models.prescription import Prescription
+from app.schemas.message import OutgoingMessageCreate
 from app.schemas.prescription import (
     DeviceAcknowledgeResponse,
     DeviceInboxMessage,
@@ -25,11 +27,52 @@ from app.schemas.prescription import (
     PrescriptionCreate,
     PrescriptionPublic,
 )
+from app.services.message_service import create_outgoing_message
 
 logger = logging.getLogger(__name__)
 
 
-def _to_public_prescription(rx: Prescription) -> PrescriptionPublic:
+def _collapse_ws(value: Optional[str]) -> str:
+    if not value:
+        return ""
+    return " ".join(value.split())
+
+
+def format_prescription_sms(
+    medication: str,
+    dosage: str,
+    frequency: str,
+    duration: str,
+    instructions: Optional[str] = None,
+    follow_up_date: Optional[str] = None,
+) -> str:
+    """
+    Format a concise, readable outbound SMS body from structured prescription fields.
+    Omits optional clauses cleanly when empty without leaving dangling labels.
+    """
+    med = _collapse_ws(medication)
+    regimen = [p for p in (_collapse_ws(dosage), _collapse_ws(frequency), _collapse_ws(duration)) if p]
+    head = f"Rx: {med} ({', '.join(regimen)})." if regimen else f"Rx: {med}."
+
+    parts = [head]
+    instr = _collapse_ws(instructions)
+    if instr:
+        parts.append(instr if instr[-1] in ".!?" else f"{instr}.")
+
+    fu = _collapse_ws(follow_up_date)
+    if fu:
+        parts.append(f"Follow-up: {fu}")
+
+    return " ".join(parts)
+
+
+def _to_public_prescription(
+    rx: Prescription,
+    *,
+    sms_queued: Optional[bool] = None,
+    sms_message_ref: Optional[str] = None,
+    sms_error: Optional[str] = None,
+) -> PrescriptionPublic:
     """Format ORM Prescription into PrescriptionPublic with resolved metadata."""
     return PrescriptionPublic(
         id=rx.id,
@@ -51,6 +94,9 @@ def _to_public_prescription(rx: Prescription) -> PrescriptionPublic:
         created_at=rx.created_at,
         delivered_at=rx.delivered_at,
         acknowledged_at=rx.acknowledged_at,
+        sms_queued=sms_queued,
+        sms_message_ref=sms_message_ref,
+        sms_error=sms_error,
     )
 
 
@@ -60,7 +106,11 @@ async def create_prescription(
     doctor: DoctorUser,
     data: PrescriptionCreate,
 ) -> PrescriptionPublic:
-    """Create a new prescription for a patient and route it to their assigned device."""
+    """
+    Create a new prescription for a patient, route it to their assigned device inbox,
+    and optionally queue an outbound SIM800L SMS without failing prescription creation
+    if SMS prerequisites (phone/device) are unmet.
+    """
     target_device_id = data.device_id
 
     # Auto-resolve target device if not explicitly provided
@@ -99,7 +149,7 @@ async def create_prescription(
     db.add(audit)
     await db.commit()
 
-    # Re-fetch with relationships loaded
+    # Re-fetch with relationships loaded BEFORE optional SMS bridge so rx is always preserved.
     stmt = (
         select(Prescription)
         .where(Prescription.id == rx.id)
@@ -111,15 +161,81 @@ async def create_prescription(
     )
     res = await db.execute(stmt)
     full_rx = res.scalar_one()
+    result = _to_public_prescription(full_rx)
+    rx_id = result.id
+    patient_code = result.patient_code or str(result.patient_id)
 
     logger.info(
         "Prescription #%d created by doctor %s for patient %s (device_id=%s)",
-        full_rx.id,
+        rx_id,
         doctor.username,
-        patient.patient_id,
+        patient_code,
         target_device_id,
     )
-    return _to_public_prescription(full_rx)
+
+    if data.send_sms:
+        sms_body = format_prescription_sms(
+            medication=result.medication,
+            dosage=result.dosage,
+            frequency=result.frequency,
+            duration=result.duration,
+            instructions=result.instructions,
+            follow_up_date=result.follow_up_date,
+        )
+        try:
+            sms_payload = OutgoingMessageCreate(
+                body=sms_body,
+                device_id=data.device_id,
+                idempotency_key=f"rx-{rx_id}",
+            )
+            queued_msg, _ = await create_outgoing_message(
+                db,
+                full_rx.patient,
+                doctor,
+                sms_payload,
+            )
+            result.sms_queued = True
+            result.sms_message_ref = queued_msg.message_uid
+            result.sms_error = None
+        except HTTPException as exc:
+            await db.rollback()
+            result.sms_queued = False
+            result.sms_message_ref = None
+            result.sms_error = str(exc.detail)
+            logger.warning(
+                "Prescription #%d saved for patient %s, outbound SMS skipped: %s",
+                rx_id,
+                patient_code,
+                exc.status_code,
+            )
+        except ValidationError as exc:
+            await db.rollback()
+            first_msg = exc.errors()[0].get("msg", "Invalid SMS content.") if exc.errors() else "Invalid SMS content."
+            result.sms_queued = False
+            result.sms_message_ref = None
+            result.sms_error = str(first_msg)
+            logger.warning(
+                "Prescription #%d saved for patient %s, outbound SMS validation failed.",
+                rx_id,
+                patient_code,
+            )
+        except Exception as exc:
+            await db.rollback()
+            result.sms_queued = False
+            result.sms_message_ref = None
+            result.sms_error = f"Failed to queue outbound SMS ({type(exc).__name__})."
+            logger.warning(
+                "Prescription #%d saved for patient %s, unexpected SMS bridge error: %s",
+                rx_id,
+                patient_code,
+                type(exc).__name__,
+            )
+    else:
+        result.sms_queued = False
+        result.sms_message_ref = None
+        result.sms_error = None
+
+    return result
 
 
 async def get_prescriptions(

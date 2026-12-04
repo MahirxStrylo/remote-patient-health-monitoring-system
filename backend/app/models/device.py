@@ -7,27 +7,39 @@ from __future__ import annotations
 from datetime import datetime
 from typing import TYPE_CHECKING, List, Optional
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base, TimestampMixin
 
 if TYPE_CHECKING:
+    from app.models.message import PatientMessage
     from app.models.patient import Patient
     from app.models.prescription import Prescription
     from app.models.vitals import DeviceUpload
 
 
 class Device(TimestampMixin, Base):
-    """Represents a physical IoT monitoring device (e.g. an ESP32 node)."""
+    """Represents a physical IoT monitoring device (e.g. an ESP32 + SIM800L node)."""
 
     __tablename__ = "devices"
+    __table_args__ = (
+        # Prototype architecture enforces at most one registered hardware device per patient.
+        Index(
+            "uq_devices_single_patient_assignment",
+            "patient_id",
+            unique=True,
+            sqlite_where=text("patient_id IS NOT NULL"),
+            postgresql_where=text("patient_id IS NOT NULL"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     device_id: Mapped[str] = mapped_column(
         String(128), unique=True, nullable=False, index=True
     )
     description: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    sim_phone_number: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
 
     # Scalable API-key architecture
     # Full key format: rhm_<api_key_id>_<secret>
@@ -69,6 +81,11 @@ class Device(TimestampMixin, Base):
         "Prescription",
         back_populates="device",
         lazy="selectin",
+    )
+    messages: Mapped[List["PatientMessage"]] = relationship(
+        "PatientMessage",
+        back_populates="device",
+        lazy="noload",
     )
 
     @property

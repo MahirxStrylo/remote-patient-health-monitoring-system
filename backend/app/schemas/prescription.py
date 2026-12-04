@@ -21,6 +21,10 @@ class PrescriptionCreate(BaseModel):
     instructions: Optional[str] = Field(None, description="Additional patient directives")
     follow_up_date: Optional[str] = Field(None, max_length=64, description="Follow-up timeframe or date")
     device_id: Optional[int] = Field(None, description="Optional target device ID (auto-resolved if omitted)")
+    send_sms: bool = Field(
+        True,
+        description="Whether to also queue a concise summary as an outbound SIM800L SMS to the patient.",
+    )
 
 
 class PrescriptionPublic(BaseModel):
@@ -49,6 +53,18 @@ class PrescriptionPublic(BaseModel):
     created_at: datetime
     delivered_at: Optional[datetime] = None
     acknowledged_at: Optional[datetime] = None
+    sms_queued: Optional[bool] = Field(
+        None,
+        description="On creation: True if outbound SMS was queued, False if skipped or queuing failed.",
+    )
+    sms_message_ref: Optional[str] = Field(
+        None,
+        description="Queued outgoing PatientMessage UID when sms_queued is True.",
+    )
+    sms_error: Optional[str] = Field(
+        None,
+        description="Reason outbound SMS queuing failed when send_sms=True and sms_queued=False.",
+    )
 
 
 class PaginatedPrescriptions(BaseModel):

@@ -12,7 +12,34 @@ from app.schemas.device import (
 )
 from app.schemas.ecg import ECGBatchPublic, ECGRecordingPublic, ECGSamplesResponse
 from app.schemas.ingest import IngestPayload, IngestResponse
-from app.schemas.patient import PatientCreate, PatientPublic, PatientUpdate, PatientWithDevice
+from app.schemas.message import (
+    DeviceDeliveryReportRequest,
+    DeviceDeliveryReportResponse,
+    DeviceIncomingSmsRequest,
+    DeviceIncomingSmsResponse,
+    DevicePendingMessagesResponse,
+    DeviceResumeMessagesRequest,
+    DeviceResumeMessagesResponse,
+    DeviceRetrievalAckRequest,
+    DeviceRetrievalAckResponse,
+    DeviceSegmentResultUpdate,
+    DeviceSmsResultRequest,
+    DeviceSmsResultResponse,
+    MessageSegmentPublic,
+    OutgoingMessageCreate,
+    PaginatedMessages,
+    PatientConversationSummary,
+    PatientMessagePublic,
+    RetryOutgoingMessageRequest,
+)
+from app.schemas.patient import (
+    PatientCreate,
+    PatientPhoneVerificationResponse,
+    PatientPhoneVerifyRequest,
+    PatientPublic,
+    PatientUpdate,
+    PatientWithDevice,
+)
 from app.schemas.vitals import VitalReadingPublic
 
 __all__ = [

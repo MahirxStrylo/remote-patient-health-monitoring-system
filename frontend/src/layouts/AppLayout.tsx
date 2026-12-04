@@ -4,22 +4,23 @@ import { useQuery } from '@tanstack/react-query';
 import {
   LayoutDashboard, Users, Activity, Heart, Cpu, Radio, Server, Settings,
   LogOut, AlertTriangle, FileText, ChevronLeft, ChevronRight, Menu, X,
-  Sun, Moon, ShieldCheck, Wifi, WifiOff
+  Sun, Moon, ShieldCheck, Wifi, WifiOff, MessageSquare
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useTheme } from '../hooks/useTheme';
 import { api } from '../services/api';
 
-const navItems = [
-  { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard', badge: null },
-  { to: '/patients', icon: Users, label: 'Patients', badge: null },
-  { to: '/prescriptions', icon: FileText, label: 'Prescriptions', badge: 'Directives' },
-  { to: '/recordings', icon: Activity, label: 'ECG Sessions', badge: null },
-  { to: '/vitals', icon: Heart, label: 'Vitals Trends', badge: null },
-  { to: '/devices', icon: Cpu, label: 'Device Registry', badge: null },
-  { to: '/device-status', icon: Radio, label: 'Telemetry Health', badge: null },
-  { to: '/system-status', icon: Server, label: 'System Status', badge: null },
-  { to: '/settings', icon: Settings, label: 'Settings', badge: null },
+const baseNavItems = [
+  { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard', badge: null as string | null },
+  { to: '/patients', icon: Users, label: 'Patients', badge: null as string | null },
+  { to: '/communication', icon: MessageSquare, label: 'Patient Communication', badge: 'SMS' as string | null },
+  { to: '/prescriptions', icon: FileText, label: 'Prescriptions', badge: 'Directives' as string | null },
+  { to: '/recordings', icon: Activity, label: 'ECG Sessions', badge: null as string | null },
+  { to: '/vitals', icon: Heart, label: 'Vitals Trends', badge: null as string | null },
+  { to: '/devices', icon: Cpu, label: 'Device Registry', badge: null as string | null },
+  { to: '/device-status', icon: Radio, label: 'Telemetry Health', badge: null as string | null },
+  { to: '/system-status', icon: Server, label: 'System Status', badge: null as string | null },
+  { to: '/settings', icon: Settings, label: 'Settings', badge: null as string | null },
 ];
 
 export default function AppLayout() {
@@ -37,6 +38,23 @@ export default function AppLayout() {
     queryFn: () => api.getHealth(),
     refetchInterval: 15_000,
   });
+
+  // Periodic unread incoming SMS poll for Patient Communication badge
+  const { data: unreadData } = useQuery({
+    queryKey: ['unread-messages-count'],
+    queryFn: () => api.getUnreadMessagesCount(),
+    refetchInterval: 10_000,
+  });
+
+  const unreadSmsCount = unreadData?.unread_count ?? 0;
+  const navItems = baseNavItems.map((item) =>
+    item.to === '/communication'
+      ? {
+          ...item,
+          badge: unreadSmsCount > 0 ? `${unreadSmsCount} new` : 'SMS',
+        }
+      : item
+  );
 
   const handleLogout = () => {
     logout();

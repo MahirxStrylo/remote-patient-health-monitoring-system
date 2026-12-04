@@ -12,6 +12,7 @@ from app.api.v1.endpoints import (
     devices,
     ecg,
     ingest,
+    messages,
     patients,
     prescriptions,
     settings,
@@ -25,5 +26,6 @@ api_router.include_router(devices.router)
 api_router.include_router(ingest.router)
 api_router.include_router(ecg.router)
 api_router.include_router(prescriptions.router)
+api_router.include_router(messages.router)
 api_router.include_router(dashboard.router)
 api_router.include_router(settings.router)
