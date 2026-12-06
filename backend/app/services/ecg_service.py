@@ -220,7 +220,7 @@ async def get_patient_ecg_sessions(
     res = await db.execute(
         select(ECGSession)
         .where(ECGSession.patient_id == patient_id)
-        .order_by(ECGSession.started_at.desc())
+        .order_by(ECGSession.created_at.desc(), ECGSession.id.desc())
         .limit(limit)
     )
     return list(res.scalars().all())
@@ -249,7 +249,7 @@ async def get_all_ecg_sessions(
     total = (await db.execute(count_q)).scalar_one()
 
     res = await db.execute(
-        q.order_by(ECGSession.started_at.desc()).offset(skip).limit(limit)
+        q.order_by(ECGSession.created_at.desc(), ECGSession.id.desc()).offset(skip).limit(limit)
     )
     return list(res.scalars().all()), total
 

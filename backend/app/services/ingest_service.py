@@ -128,6 +128,13 @@ async def process_ingest(
             missing_batches_detected=[],
         )
 
+    # Normalize unsynced RTC/epoch timestamps (e.g. 1970-01-01 when edge clock failed to sync)
+    effective_recorded_at = (
+        payload.recorded_at
+        if payload.recorded_at.year >= 2020
+        else datetime.now(timezone.utc)
+    )
+
     # 4. Transactional persistence with concurrency race-condition handling
     try:
         # Resolve or create parent ECGSession with strict ownership and parameter checks
@@ -138,7 +145,7 @@ async def process_ingest(
             session_id=session_id,
             sampling_rate_hz=payload.ecg_sampling_rate_hz,
             unit=payload.ecg_unit,
-            started_at=payload.recorded_at,
+            started_at=effective_recorded_at,
             is_simulated=payload.is_simulated,
         )
 
@@ -190,7 +197,7 @@ async def process_ingest(
             session_id=session.id,
             batch_id=payload.batch_id,
             sequence_number=payload.sequence_number,
-            recorded_at=payload.recorded_at,
+            recorded_at=effective_recorded_at,
             samples_json=json.dumps(payload.ecg_samples),
             sample_count=sample_count,
             lead_off=payload.lead_off,
@@ -236,7 +243,7 @@ async def process_ingest(
                 patient_id=patient.id,
                 device_id=device.id,
                 batch_id=payload.batch_id,
-                recorded_at=payload.recorded_at,
+                recorded_at=effective_recorded_at,
                 heart_rate_bpm=payload.heart_rate_bpm,
                 spo2_percent=payload.spo2_percent,
                 temperature_c=payload.temperature_c,

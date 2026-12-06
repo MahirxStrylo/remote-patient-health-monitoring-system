@@ -218,7 +218,7 @@ async def get_patient_vitals(
     result = await db.execute(
         select(VitalReading)
         .where(VitalReading.patient_id == patient.id)
-        .order_by(VitalReading.recorded_at.desc())
+        .order_by(VitalReading.created_at.desc(), VitalReading.id.desc())
         .limit(limit)
     )
     return list(result.scalars().all())
