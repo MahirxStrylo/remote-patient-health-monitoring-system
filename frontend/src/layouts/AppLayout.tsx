@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  LayoutDashboard, Users, Activity, Heart, Cpu, Radio, Server, Settings,
-  LogOut, Info, FileText, ChevronLeft, ChevronRight, Menu, X,
+  LayoutDashboard, Users, Activity, Cpu, Settings,
+  LogOut, Info, ChevronLeft, ChevronRight, Menu, X,
   Sun, Moon, ShieldCheck, WifiOff, MessageSquare
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
@@ -11,20 +11,15 @@ import { useTheme } from '../hooks/useTheme';
 import { api } from '../services/api';
 
 const baseNavItems = [
-  { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
+  { to: '/dashboard', icon: LayoutDashboard, label: 'Overview' },
   { to: '/patients', icon: Users, label: 'Patients' },
-  { to: '/communication', icon: MessageSquare, label: 'Patient Communication' },
-  { to: '/prescriptions', icon: FileText, label: 'Prescriptions' },
-  { to: '/recordings', icon: Activity, label: 'ECG Sessions' },
-  { to: '/vitals', icon: Heart, label: 'Vitals Trends' },
-  { to: '/devices', icon: Cpu, label: 'Device Registry' },
-  { to: '/device-status', icon: Radio, label: 'Telemetry Health' },
-  { to: '/system-status', icon: Server, label: 'System Status' },
+  { to: '/messages', icon: MessageSquare, label: 'Messages' },
+  { to: '/devices', icon: Cpu, label: 'Devices' },
   { to: '/settings', icon: Settings, label: 'Settings' },
 ];
 
 export default function AppLayout() {
-  const { user, logout } = useAuth();
+  const { user, role, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
@@ -39,10 +34,11 @@ export default function AppLayout() {
     refetchInterval: 15_000,
   });
 
-  // Periodic unread incoming SMS poll for Patient Communication badge
+  // Periodic unread incoming SMS poll for Messages badge (admin only)
   const { data: unreadData } = useQuery({
     queryKey: ['unread-messages-count'],
     queryFn: () => api.getUnreadMessagesCount(),
+    enabled: role === 'admin',
     refetchInterval: 10_000,
   });
 
@@ -50,7 +46,7 @@ export default function AppLayout() {
   const navItems = baseNavItems.map((item) => ({
     ...item,
     badge:
-      item.to === '/communication' && unreadSmsCount > 0
+      item.to === '/messages' && unreadSmsCount > 0
         ? `${unreadSmsCount}`
         : null,
   }));
@@ -60,7 +56,15 @@ export default function AppLayout() {
     navigate('/login');
   };
 
-  const currentNav = navItems.find(item => location.pathname.startsWith(item.to)) || navItems[0];
+  const currentNav =
+    navItems.find(item => location.pathname.startsWith(item.to)) ||
+    (location.pathname.startsWith('/communication')
+      ? navItems[2]
+      : location.pathname.startsWith('/device-status') || location.pathname.startsWith('/system-status')
+      ? navItems[3]
+      : location.pathname.startsWith('/ecg') || location.pathname.startsWith('/recordings') || location.pathname.startsWith('/vitals') || location.pathname.startsWith('/prescriptions')
+      ? navItems[1]
+      : navItems[0]);
 
   return (
     <div className="flex h-screen bg-canvas text-clinical-text overflow-hidden font-sans select-none">

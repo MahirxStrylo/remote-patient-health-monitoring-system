@@ -5,7 +5,7 @@ import {
 import { api } from '../services/api';
 import { differenceInMinutes, formatDistanceToNow } from 'date-fns';
 
-export default function DeviceStatusPage() {
+export default function DeviceStatusPage({ embedded = false }: { embedded?: boolean }) {
   const { data: devices, isLoading, refetch, isFetching } = useQuery({
     queryKey: ['devices-status'],
     queryFn: api.getDevices,
@@ -20,25 +20,38 @@ export default function DeviceStatusPage() {
   return (
     <div className="space-y-6 max-w-7xl">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-3 border-b border-clinical-border">
-        <div>
-          <h1 className="text-xl font-bold text-clinical-text flex items-center gap-2">
-            <Cpu className="w-5 h-5 text-clinical-muted" />
-            Device Telemetry &amp; Health
-          </h1>
-          <p className="text-clinical-muted text-xs mt-0.5">
-            Real-time heartbeat monitoring, firmware versions, and cellular gateway connection state
-          </p>
+      {!embedded ? (
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-3 border-b border-clinical-border">
+          <div>
+            <h1 className="text-xl font-bold text-clinical-text flex items-center gap-2">
+              <Cpu className="w-5 h-5 text-clinical-muted" />
+              Device Telemetry &amp; Health
+            </h1>
+            <p className="text-clinical-muted text-xs mt-0.5">
+              Real-time heartbeat monitoring, firmware versions, and cellular gateway connection state
+            </p>
+          </div>
+          <button
+            onClick={() => refetch()}
+            disabled={isFetching}
+            className="btn-secondary text-xs flex items-center gap-2 self-start sm:self-auto"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin text-clinical-accent' : ''}`} />
+            Refresh Status
+          </button>
         </div>
-        <button
-          onClick={() => refetch()}
-          disabled={isFetching}
-          className="btn-secondary text-xs flex items-center gap-2 self-start sm:self-auto"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin text-clinical-accent' : ''}`} />
-          Refresh Status
-        </button>
-      </div>
+      ) : (
+        <div className="flex justify-end">
+          <button
+            onClick={() => refetch()}
+            disabled={isFetching}
+            className="btn-secondary text-xs flex items-center gap-2"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin text-clinical-accent' : ''}`} />
+            Refresh Status
+          </button>
+        </div>
+      )}
 
       {/* KPI Cards — Neutral cards with soft semantic dot/badge indicators */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

@@ -4,10 +4,11 @@ Pydantic v2 schemas for ECG sessions, sequential batches, timeline reconstructio
 """
 from __future__ import annotations
 
-from datetime import datetime
 from typing import List, Optional
 
 from pydantic import BaseModel, Field
+
+from app.schemas.common import UTCDatetime
 
 
 class ECGBatchPublic(BaseModel):
@@ -18,8 +19,8 @@ class ECGBatchPublic(BaseModel):
     batch_id: str
     sequence_number: int
     sample_count: int
-    recorded_at: datetime
-    received_at: datetime
+    recorded_at: UTCDatetime
+    received_at: UTCDatetime
     signal_quality: Optional[str] = None
     lead_off: bool = False
 
@@ -38,8 +39,8 @@ class ECGSessionPublic(BaseModel):
     session_id: str
     patient_id: int
     device_id: int
-    started_at: datetime
-    ended_at: Optional[datetime] = None
+    started_at: UTCDatetime
+    ended_at: Optional[UTCDatetime] = None
     sampling_rate_hz: int
     unit: str = "adc_counts"
     status: str = "Recording"  # Recording | Completed | Interrupted | Incomplete
@@ -52,7 +53,7 @@ class ECGSessionPublic(BaseModel):
     ai_classification: Optional[str] = None
     ai_confidence: Optional[float] = None
     notes: Optional[str] = None
-    created_at: datetime
+    created_at: UTCDatetime
 
     # Backwards compatibility properties for endpoints expecting ECGRecordingPublic
     @property
@@ -85,7 +86,7 @@ class ECGRecordingPublic(BaseModel):
     patient_id: int
     device_id: int
     batch_id: str
-    recorded_at: datetime
+    recorded_at: UTCDatetime
     sampling_rate_hz: int
     sample_count: int
     ecg_unit: str = "adc_counts"
@@ -97,7 +98,7 @@ class ECGRecordingPublic(BaseModel):
     ai_classification: Optional[str] = None
     ai_confidence: Optional[float] = None
     notes: Optional[str] = None
-    created_at: datetime
+    created_at: UTCDatetime
 
 
 class ECGSamplesResponse(BaseModel):
@@ -126,7 +127,7 @@ class ECGSamplesResponse(BaseModel):
     )
     sample_count: int
     duration_seconds: float
-    recorded_at: datetime
+    recorded_at: UTCDatetime
     is_simulated: bool
     has_gaps: bool = False
     missing_sequences: List[int] = Field(

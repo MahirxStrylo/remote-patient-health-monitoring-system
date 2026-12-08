@@ -4,12 +4,11 @@ Pydantic v2 schemas for device management endpoints.
 """
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Optional
 
 from pydantic import BaseModel, Field, field_validator
 
-
+from app.schemas.common import UTCDatetime
 from app.utils.phone import normalize_phone_e164
 
 
@@ -57,11 +56,11 @@ class DevicePublic(BaseModel):
     patient_id: Optional[int] = None
     is_active: bool
     api_key_prefix: Optional[str] = None
-    api_key_revoked_at: Optional[datetime] = None
-    last_seen: Optional[datetime] = None
+    api_key_revoked_at: Optional[UTCDatetime] = None
+    last_seen: Optional[UTCDatetime] = None
     last_batch_id: Optional[str] = None
     firmware_version: Optional[str] = None
-    created_at: datetime
+    created_at: UTCDatetime
 
 
 class DeviceRegisterResponse(DevicePublic):
@@ -80,7 +79,7 @@ class DeviceKeyRotateResponse(BaseModel):
     device_id: str
     api_key_prefix: str
     plain_api_key: str = Field(..., description="New rotated API key – store this securely; it will not be shown again.")
-    rotated_at: datetime
+    rotated_at: UTCDatetime
 
 
 class DeviceKeyRevokeResponse(BaseModel):
@@ -88,5 +87,5 @@ class DeviceKeyRevokeResponse(BaseModel):
 
     device_id: str
     is_revoked: bool
-    revoked_at: datetime
+    revoked_at: UTCDatetime
     message: str

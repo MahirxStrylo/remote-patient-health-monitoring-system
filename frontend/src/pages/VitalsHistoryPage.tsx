@@ -4,7 +4,7 @@ import {
   Heart, Droplets, Thermometer, User, AlertTriangle, CheckCircle, Activity, Clock
 } from 'lucide-react';
 import { api } from '../services/api';
-import { format } from 'date-fns';
+import { formatLocalDateTime } from '../utils/dateTime';
 
 export default function VitalsHistoryPage() {
   const [selectedPatientId, setSelectedPatientId] = useState<string>('');
@@ -253,7 +253,7 @@ export default function VitalsHistoryPage() {
                       className={`table-row ${isCritical ? 'bg-clinical-critical-bg' : ''}`}
                     >
                       <td className="px-5 py-3 font-mono tabular-nums text-clinical-muted">
-                        {format(new Date(v.recorded_at), 'yyyy-MM-dd HH:mm:ss')}
+                        {formatLocalDateTime(v.recorded_at || v.created_at)}
                       </td>
                       <td className="px-5 py-3">
                         {v.heart_rate_bpm != null ? (

@@ -10,6 +10,7 @@ from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.schemas.common import UTCDatetime
 from app.utils.phone import normalize_phone_e164
 from app.utils.sms_encoding import plan_sms_segments
 
@@ -83,10 +84,10 @@ class MessageSegmentPublic(BaseModel):
     retry_count: int = 0
     error_code: Optional[str] = None
     error_message: Optional[str] = None
-    submitted_at: Optional[datetime] = None
-    accepted_at: Optional[datetime] = None
-    delivered_at: Optional[datetime] = None
-    failed_at: Optional[datetime] = None
+    submitted_at: Optional[UTCDatetime] = None
+    accepted_at: Optional[UTCDatetime] = None
+    delivered_at: Optional[UTCDatetime] = None
+    failed_at: Optional[UTCDatetime] = None
 
 
 class PatientMessagePublic(BaseModel):
@@ -132,7 +133,7 @@ class PatientMessagePublic(BaseModel):
     delivery_confirmed: bool = False
     device_acknowledged: bool = False
     retry_count: int = 0
-    lease_expires_at: Optional[datetime] = None
+    lease_expires_at: Optional[UTCDatetime] = None
     lease_token: Optional[str] = None
     error_code: Optional[str] = None
     error_message: Optional[str] = None
@@ -142,16 +143,16 @@ class PatientMessagePublic(BaseModel):
     sender_trust_level: Optional[str] = None
     caller_id_advisory: Optional[str] = None
 
-    created_at: datetime
-    updated_at: datetime
-    retrieved_at: Optional[datetime] = None
-    device_acknowledged_at: Optional[datetime] = None
-    sent_to_modem_at: Optional[datetime] = None
-    network_accepted_at: Optional[datetime] = None
-    delivered_at: Optional[datetime] = None
-    failed_at: Optional[datetime] = None
-    received_at: Optional[datetime] = None
-    reviewed_at: Optional[datetime] = None
+    created_at: UTCDatetime
+    updated_at: UTCDatetime
+    retrieved_at: Optional[UTCDatetime] = None
+    device_acknowledged_at: Optional[UTCDatetime] = None
+    sent_to_modem_at: Optional[UTCDatetime] = None
+    network_accepted_at: Optional[UTCDatetime] = None
+    delivered_at: Optional[UTCDatetime] = None
+    failed_at: Optional[UTCDatetime] = None
+    received_at: Optional[UTCDatetime] = None
+    reviewed_at: Optional[UTCDatetime] = None
 
 
 class PaginatedMessages(BaseModel):
@@ -173,12 +174,12 @@ class PatientConversationSummary(BaseModel):
     phone_number: Optional[str] = None
     phone_verified: bool = False
     phone_verification_method: Optional[str] = None
-    phone_verified_at: Optional[datetime] = None
+    phone_verified_at: Optional[UTCDatetime] = None
     device_db_id: Optional[int] = None
     device_id: Optional[str] = None
     sim_phone_number: Optional[str] = None
     device_is_active: bool = False
-    device_last_seen: Optional[datetime] = None
+    device_last_seen: Optional[UTCDatetime] = None
 
     unread_count: int = 0
     total_messages: int = 0
@@ -190,7 +191,7 @@ class PatientConversationSummary(BaseModel):
     last_message_direction: Optional[str] = None
     last_message_body: Optional[str] = None
     last_message_status: Optional[str] = None
-    last_message_at: Optional[datetime] = None
+    last_message_at: Optional[UTCDatetime] = None
 
 
 class UnreadCountResponse(BaseModel):
@@ -569,7 +570,7 @@ class DeviceIncomingSmsResponse(BaseModel):
     message_uid: str
     patient_id: str
     device_id: str
-    received_at: datetime
+    received_at: UTCDatetime
     total_segments: int = 1
     segments_received: int = 1
     reassembly_complete: bool = True

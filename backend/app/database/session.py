@@ -122,6 +122,10 @@ def _ensure_sms_columns_sync(conn) -> None:  # type: ignore[no-untyped-def]
             conn.execute(
                 text("ALTER TABLE patients ADD COLUMN phone_verification_expires_at TIMESTAMP WITH TIME ZONE")
             )
+        if "portal_pin_hash" not in patient_cols:
+            conn.execute(
+                text("ALTER TABLE patients ADD COLUMN portal_pin_hash VARCHAR(255)")
+            )
 
     if "devices" in existing_tables:
         device_cols = {col["name"] for col in inspector.get_columns("devices")}

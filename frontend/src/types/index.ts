@@ -3,10 +3,16 @@ export interface LoginRequest {
   username: string;
   password: string;
 }
+export interface PatientLoginRequest {
+  patient_id: string;
+  pin: string;
+}
 export interface TokenResponse {
   access_token: string;
   token_type: string;
   expires_in: number;
+  role?: 'admin' | 'patient';
+  patient_id?: string | null;
 }
 export interface DoctorUser {
   id: number;
@@ -17,6 +23,15 @@ export interface DoctorUser {
   is_admin: boolean;
   last_login: string | null;
   created_at: string;
+}
+
+export interface LatestVitalSnapshot {
+  heart_rate_bpm: number | null;
+  spo2_percent: number | null;
+  temperature_c: number | null;
+  recorded_at: string;
+  created_at: string;
+  is_simulated: boolean;
 }
 
 // Patient
@@ -34,6 +49,8 @@ export interface Patient {
   phone_verification_expires_at?: string | null;
   notes: string | null;
   is_archived: boolean;
+  has_portal_pin?: boolean;
+  latest_vital?: LatestVitalSnapshot | null;
   created_at: string;
   updated_at: string;
   device?: Device | null;
@@ -61,6 +78,7 @@ export interface PatientCreate {
   age?: number;
   phone_number?: string;
   notes?: string;
+  portal_pin?: string;
 }
 export interface PatientUpdate {
   full_name?: string;
@@ -68,6 +86,7 @@ export interface PatientUpdate {
   phone_number?: string | null;
   notes?: string;
   is_archived?: boolean;
+  portal_pin?: string;
 }
 
 // Device

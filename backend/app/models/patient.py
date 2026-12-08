@@ -53,6 +53,7 @@ class Patient(TimestampMixin, Base):
         DateTime(timezone=True), nullable=True
     )
     notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    portal_pin_hash: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     is_archived: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     # Relationships
@@ -107,6 +108,14 @@ class Patient(TimestampMixin, Base):
     @property
     def ecg_recordings(self) -> List["ECGSession"]:
         return self.ecg_sessions
+
+    @property
+    def has_portal_pin(self) -> bool:
+        return bool(self.portal_pin_hash)
+
+    @property
+    def latest_vital(self):
+        return getattr(self, "_latest_vital", None)
 
     def __repr__(self) -> str:
         return f"<Patient id={self.id} patient_id={self.patient_id!r}>"

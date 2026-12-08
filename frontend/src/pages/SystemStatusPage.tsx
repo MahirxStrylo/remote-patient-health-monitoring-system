@@ -5,7 +5,7 @@ import {
 import { api } from '../services/api';
 import { format } from 'date-fns';
 
-export default function SystemStatusPage() {
+export default function SystemStatusPage({ embedded = false }: { embedded?: boolean }) {
   const { data: health, refetch: refetchHealth, isFetching } = useQuery({
     queryKey: ['system-health'],
     queryFn: api.getHealth,
@@ -36,26 +36,39 @@ export default function SystemStatusPage() {
   return (
     <div className="space-y-6 max-w-7xl">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-3 border-b border-clinical-border">
-        <div>
-          <h1 className="text-xl font-bold text-clinical-text flex items-center gap-2">
-            <Server className="w-5 h-5 text-clinical-muted" />
-            System Status &amp; Diagnostics
-          </h1>
-          <p className="text-clinical-muted text-xs mt-0.5">
-            Server environment metrics, database storage telemetry, and security audit log
-          </p>
-        </div>
+      {!embedded ? (
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-3 border-b border-clinical-border">
+          <div>
+            <h1 className="text-xl font-bold text-clinical-text flex items-center gap-2">
+              <Server className="w-5 h-5 text-clinical-muted" />
+              System Status &amp; Diagnostics
+            </h1>
+            <p className="text-clinical-muted text-xs mt-0.5">
+              Server environment metrics, database storage telemetry, and security audit log
+            </p>
+          </div>
 
-        <button
-          onClick={() => refetchHealth()}
-          disabled={isFetching}
-          className="btn-secondary text-xs flex items-center gap-2 self-start sm:self-auto"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin text-clinical-accent' : ''}`} />
-          Run Health Probe
-        </button>
-      </div>
+          <button
+            onClick={() => refetchHealth()}
+            disabled={isFetching}
+            className="btn-secondary text-xs flex items-center gap-2 self-start sm:self-auto"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin text-clinical-accent' : ''}`} />
+            Run Health Probe
+          </button>
+        </div>
+      ) : (
+        <div className="flex justify-end">
+          <button
+            onClick={() => refetchHealth()}
+            disabled={isFetching}
+            className="btn-secondary text-xs flex items-center gap-2"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin text-clinical-accent' : ''}`} />
+            Run Health Probe
+          </button>
+        </div>
+      )}
 
       {/* Health Check Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

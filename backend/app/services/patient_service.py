@@ -15,10 +15,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.config import settings
+from app.core.security import hash_password
 from app.models.audit import AuditEvent
 from app.models.device import Device
 from app.models.doctor import DoctorUser
 from app.models.patient import Patient
+from app.models.vitals import VitalReading
 from app.schemas.patient import (
     PatientCreate,
     PatientPhoneVerificationResponse,
@@ -51,6 +53,28 @@ def verify_phone_verification_code(
         return False
     expected = hash_phone_verification_code(patient_code, candidate)
     return hmac.compare_digest(expected, stored_hash)
+
+
+async def _attach_latest_vitals(db: AsyncSession, patients: List[Patient]) -> None:
+    """Attach the newest VitalReading per patient without N+1 queries."""
+    if not patients:
+        return
+    pids = [p.id for p in patients]
+    subq = (
+        select(
+            VitalReading.patient_id.label("pid"),
+            func.max(VitalReading.id).label("max_id"),
+        )
+        .where(VitalReading.patient_id.in_(pids))
+        .group_by(VitalReading.patient_id)
+        .subquery()
+    )
+    res = await db.execute(
+        select(VitalReading).join(subq, VitalReading.id == subq.c.max_id)
+    )
+    latest_map = {v.patient_id: v for v in res.scalars().all()}
+    for p in patients:
+        setattr(p, "_latest_vital", latest_map.get(p.id))
 
 
 async def get_patients(
@@ -86,6 +110,7 @@ async def get_patients(
     # Get page
     result = await db.execute(q.order_by(Patient.created_at.desc()).offset(skip).limit(limit))
     patients = list(result.scalars().all())
+    await _attach_latest_vitals(db, patients)
     return patients, total
 
 
@@ -96,7 +121,10 @@ async def get_patient_by_pid(db: AsyncSession, patient_id: str) -> Optional[Pati
         .options(selectinload(Patient.devices))
         .where(Patient.patient_id == patient_id)
     )
-    return result.scalar_one_or_none()
+    patient = result.scalar_one_or_none()
+    if patient is not None:
+        await _attach_latest_vitals(db, [patient])
+    return patient
 
 
 async def get_patient_by_id(db: AsyncSession, id_: int) -> Optional[Patient]:
@@ -104,11 +132,15 @@ async def get_patient_by_id(db: AsyncSession, id_: int) -> Optional[Patient]:
     result = await db.execute(
         select(Patient).options(selectinload(Patient.devices)).where(Patient.id == id_)
     )
-    return result.scalar_one_or_none()
+    patient = result.scalar_one_or_none()
+    if patient is not None:
+        await _attach_latest_vitals(db, [patient])
+    return patient
 
 
 async def create_patient(db: AsyncSession, data: PatientCreate, actor_id: str) -> Patient:
     """Create a new patient record and write an audit event."""
+    pin_hash = hash_password(data.portal_pin) if data.portal_pin else None
     p = Patient(
         patient_id=data.patient_id,
         full_name=data.full_name,
@@ -116,6 +148,7 @@ async def create_patient(db: AsyncSession, data: PatientCreate, actor_id: str) -
         phone_number=data.phone_number,
         phone_verified=False,
         notes=data.notes,
+        portal_pin_hash=pin_hash,
         is_archived=False,
     )
     db.add(p)
@@ -139,6 +172,7 @@ async def update_patient(
 ) -> Patient:
     """Update mutable fields of a patient and automatically reset phone verification on phone change."""
     update_data = data.model_dump(exclude_unset=True)
+    portal_pin = update_data.pop("portal_pin", None)
     phone_changed = (
         "phone_number" in update_data
         and update_data["phone_number"] != patient.phone_number
@@ -146,6 +180,11 @@ async def update_patient(
 
     for field, val in update_data.items():
         setattr(patient, field, val)
+
+    changed_keys = list(update_data.keys())
+    if portal_pin is not None:
+        patient.portal_pin_hash = hash_password(portal_pin)
+        changed_keys.append("portal_pin")
 
     if phone_changed:
         patient.phone_verified = False
@@ -175,7 +214,7 @@ async def update_patient(
         actor_id=actor_id,
         resource_type="patient",
         resource_id=patient.patient_id,
-        detail=f"Updated patient {patient.patient_id}: {list(update_data.keys())}",
+        detail=f"Updated patient {patient.patient_id}: {changed_keys}",
     )
     db.add(audit)
     await db.commit()

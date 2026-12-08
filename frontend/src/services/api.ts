@@ -1,6 +1,6 @@
 import axios, { AxiosInstance, AxiosError } from 'axios';
 import type {
-  LoginRequest, TokenResponse, DoctorUser,
+  LoginRequest, PatientLoginRequest, TokenResponse, DoctorUser,
   Patient, PatientCreate, PatientUpdate, PatientPhoneVerifyPayload, PatientPhoneVerificationResponse,
   Device, DeviceCreate, DeviceUpdate, DeviceKeyRotateResponse, DeviceKeyRevokeResponse,
   ECGSession, ECGRecording, ECGSamplesResponse,
@@ -53,7 +53,9 @@ class ApiService {
       (error: AxiosError) => {
         if (error.response?.status === 401) {
           localStorage.removeItem('access_token');
+          localStorage.removeItem('auth_role');
           localStorage.removeItem('user');
+          localStorage.removeItem('patient_user');
           window.location.href = '/login';
         }
         return Promise.reject(error);
@@ -74,6 +76,19 @@ class ApiService {
 
   async getMe(): Promise<DoctorUser> {
     const res = await this.client.get<DoctorUser>('/auth/me');
+    return res.data;
+  }
+
+  async patientLogin(data: PatientLoginRequest): Promise<TokenResponse> {
+    const res = await this.client.post<TokenResponse>('/auth/patient-login', {
+      patient_id: data.patient_id.trim(),
+      pin: data.pin.trim(),
+    });
+    return res.data;
+  }
+
+  async getPatientMe(): Promise<Patient> {
+    const res = await this.client.get<Patient>('/auth/patient-me');
     return res.data;
   }
 

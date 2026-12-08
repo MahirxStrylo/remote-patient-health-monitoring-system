@@ -4,10 +4,11 @@ Pydantic schemas for prescriptions and doctor-to-device communication.
 """
 from __future__ import annotations
 
-from datetime import datetime
 from typing import List, Optional
 
 from pydantic import BaseModel, Field
+
+from app.schemas.common import UTCDatetime
 
 
 class PrescriptionCreate(BaseModel):
@@ -50,9 +51,9 @@ class PrescriptionPublic(BaseModel):
     follow_up_date: Optional[str] = None
 
     status: str  # Pending | Delivered | Acknowledged
-    created_at: datetime
-    delivered_at: Optional[datetime] = None
-    acknowledged_at: Optional[datetime] = None
+    created_at: UTCDatetime
+    delivered_at: Optional[UTCDatetime] = None
+    acknowledged_at: Optional[UTCDatetime] = None
     sms_queued: Optional[bool] = Field(
         None,
         description="On creation: True if outbound SMS was queued, False if skipped or queuing failed.",
@@ -106,4 +107,4 @@ class DeviceAcknowledgeResponse(BaseModel):
 
     status: str = "success"
     message_id: int
-    acknowledged_at: datetime
+    acknowledged_at: UTCDatetime

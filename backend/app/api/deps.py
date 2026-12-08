@@ -12,8 +12,12 @@ from app.database.session import get_db as get_db  # noqa: F401
 
 # Re-export doctor/JWT authentication dependencies
 from app.security.auth import (  # noqa: F401
+    AuthPrincipal,
+    assert_patient_scope,
     get_current_active_doctor,
+    get_current_active_patient,
     get_current_doctor,
+    get_current_principal,
     require_admin,
 )
 
@@ -25,6 +29,10 @@ from app.security.device_auth import (  # noqa: F401
 
 __all__ = [
     "get_db",
+    "AuthPrincipal",
+    "assert_patient_scope",
+    "get_current_principal",
+    "get_current_active_patient",
     "get_current_doctor",
     "get_current_active_doctor",
     "require_admin",

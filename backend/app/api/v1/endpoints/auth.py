@@ -10,7 +10,7 @@ from threading import Lock
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -19,8 +19,11 @@ from app.core.security import create_access_token, verify_password
 from app.database.session import get_db
 from app.models.audit import AuditEvent
 from app.models.doctor import DoctorUser
-from app.schemas.auth import DoctorUserPublic, TokenResponse
-from app.security.auth import get_current_active_doctor
+from app.models.patient import Patient
+from app.schemas.auth import DoctorUserPublic, PatientLoginRequest, TokenResponse
+from app.schemas.patient import PatientPublic
+from app.security.auth import get_current_active_doctor, get_current_active_patient
+from app.services.patient_service import _attach_latest_vitals
 
 logger = get_logger("app.auth")
 
@@ -130,7 +133,7 @@ async def login(
     await db.commit()
 
     token = create_access_token(
-        data={"sub": user.username, "user_id": user.id}
+        data={"sub": user.username, "user_id": user.id, "role": "admin"}
     )
     expires_in = settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
 
@@ -144,7 +147,102 @@ async def login(
         access_token=token,
         token_type="bearer",
         expires_in=expires_in,
+        role="admin",
     )
+
+
+@router.post("/patient-login", response_model=TokenResponse)
+async def patient_login(
+    request: Request,
+    payload: PatientLoginRequest,
+    db: AsyncSession = Depends(get_db),
+) -> TokenResponse:
+    """
+    Authenticate a patient using case-insensitive ``patient_id`` and their Portal PIN.
+    Returns a JWT scoped strictly to ``role="patient"`` and ``patient_id``.
+    """
+    client_ip = request.client.host if request.client else "unknown"
+    check_login_rate_limit(client_ip)
+
+    normalized_pid = payload.patient_id.strip().lower()
+    pin = payload.pin.strip()
+
+    res = await db.execute(
+        select(Patient).where(func.lower(Patient.patient_id) == normalized_pid)
+    )
+    patient: Patient | None = res.scalar_one_or_none()
+
+    if (
+        patient is None
+        or not patient.portal_pin_hash
+        or not verify_password(pin, patient.portal_pin_hash)
+    ):
+        db.add(
+            AuditEvent(
+                event_type="patient_login_failed",
+                actor_type="patient",
+                actor_id=payload.patient_id.strip()[:64],
+                detail="Failed patient portal login attempt.",
+            )
+        )
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid Patient ID or Portal PIN.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if patient.is_archived:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This patient account is archived. Please contact clinic staff.",
+        )
+
+    db.add(
+        AuditEvent(
+            event_type="patient_login_success",
+            actor_type="patient",
+            actor_id=patient.patient_id,
+            resource_type="patient",
+            resource_id=patient.patient_id,
+            detail=f"Patient {patient.patient_id} signed into Patient Portal.",
+        )
+    )
+    await db.commit()
+
+    token = create_access_token(
+        data={
+            "sub": f"patient:{patient.patient_id}",
+            "role": "patient",
+            "patient_id": patient.patient_id,
+            "patient_db_id": patient.id,
+        }
+    )
+    expires_in = settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
+
+    logger.info(
+        "Patient portal login successful for '%s' (IP: %s).",
+        patient.patient_id,
+        client_ip,
+    )
+
+    return TokenResponse(
+        access_token=token,
+        token_type="bearer",
+        expires_in=expires_in,
+        role="patient",
+        patient_id=patient.patient_id,
+    )
+
+
+@router.get("/patient-me", response_model=PatientPublic)
+async def get_patient_me(
+    current_patient: Patient = Depends(get_current_active_patient),
+    db: AsyncSession = Depends(get_db),
+) -> Patient:
+    """Return the profile of the currently signed-in portal patient."""
+    await _attach_latest_vitals(db, [current_patient])
+    return current_patient
 
 
 @router.get("/me", response_model=DoctorUserPublic)

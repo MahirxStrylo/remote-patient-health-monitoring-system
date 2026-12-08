@@ -19,7 +19,11 @@ from app.schemas.ecg import (
     ECGSamplesResponse,
     ECGSessionPublic,
 )
-from app.security.auth import get_current_active_doctor
+from app.security.auth import (
+    AuthPrincipal,
+    get_current_active_doctor,
+    get_current_principal,
+)
 from app.services.ecg_service import (
     complete_ecg_session,
     generate_csv_bytes,
@@ -30,6 +34,16 @@ from app.services.ecg_service import (
 )
 
 router = APIRouter(tags=["ECG"])
+
+
+def _assert_session_scope(principal: AuthPrincipal, session) -> None:
+    if principal.role == "patient" and (
+        principal.patient is None or session.patient_id != principal.patient.id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Patients may only access their own ECG recordings.",
+        )
 
 
 class PaginatedSessions(BaseModel):
@@ -69,7 +83,7 @@ async def list_ecg_sessions(
 async def get_session_details(
     session_id: str,
     db: AsyncSession = Depends(get_db),
-    _: DoctorUser = Depends(get_current_active_doctor),
+    principal: AuthPrincipal = Depends(get_current_principal),
 ) -> ECGSessionPublic:
     """Retrieve full metadata for an ECG session."""
     session = await get_ecg_session(db, session_id)
@@ -78,6 +92,7 @@ async def get_session_details(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"ECG session {session_id!r} not found.",
         )
+    _assert_session_scope(principal, session)
     return ECGSessionPublic.model_validate(session)
 
 
@@ -107,7 +122,7 @@ async def mark_session_completed(
 async def get_session_samples(
     session_id: str,
     db: AsyncSession = Depends(get_db),
-    _: DoctorUser = Depends(get_current_active_doctor),
+    principal: AuthPrincipal = Depends(get_current_principal),
 ) -> ECGSamplesResponse:
     """
     Retrieve chronologically reconstructed numerical ECG samples across all batches.
@@ -121,6 +136,7 @@ async def get_session_samples(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"ECG session or recording {session_id!r} not found.",
         )
+    _assert_session_scope(principal, session)
 
     raw_samples, filtered_samples, time_axis, missing_seqs, has_gaps = await reconstruct_ecg_timeline(db, session)
     valid_count = sum(1 for s in raw_samples if s is not None)
@@ -166,7 +182,7 @@ async def get_session_samples(
 async def get_recording_metadata(
     recording_id: str,
     db: AsyncSession = Depends(get_db),
-    _: DoctorUser = Depends(get_current_active_doctor),
+    principal: AuthPrincipal = Depends(get_current_principal),
 ) -> ECGRecordingPublic:
     """Retrieve metadata of a specific ECG recording/session."""
     session = await get_ecg_session(db, recording_id)
@@ -175,6 +191,7 @@ async def get_recording_metadata(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"ECG recording {recording_id!r} not found.",
         )
+    _assert_session_scope(principal, session)
     return ECGRecordingPublic(
         recording_id=session.session_id,
         patient_id=session.patient_id,
@@ -205,7 +222,7 @@ async def get_recording_metadata(
 async def export_recording_csv(
     session_id: str,
     db: AsyncSession = Depends(get_db),
-    _: DoctorUser = Depends(get_current_active_doctor),
+    principal: AuthPrincipal = Depends(get_current_principal),
 ) -> Response:
     """Export reconstructed ECG recording to an RFC 4180 CSV file with raw and filtered tracks."""
     session = await get_ecg_session(db, session_id)
@@ -214,6 +231,7 @@ async def export_recording_csv(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"ECG session {session_id!r} not found.",
         )
+    _assert_session_scope(principal, session)
     raw_samples, filtered_samples, _, _, _ = await reconstruct_ecg_timeline(db, session)
     csv_bytes = generate_csv_bytes(session, raw_samples, filtered_samples)
 
@@ -230,7 +248,7 @@ async def export_recording_csv(
 async def export_recording_png(
     session_id: str,
     db: AsyncSession = Depends(get_db),
-    _: DoctorUser = Depends(get_current_active_doctor),
+    principal: AuthPrincipal = Depends(get_current_principal),
 ) -> Response:
     """Generate and return a rendered PNG image of the ECG waveform strip."""
     session = await get_ecg_session(db, session_id)
@@ -239,6 +257,7 @@ async def export_recording_png(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"ECG session {session_id!r} not found.",
         )
+    _assert_session_scope(principal, session)
     raw_samples, filtered_samples, _, _, _ = await reconstruct_ecg_timeline(db, session)
     png_bytes = generate_png_bytes(session, raw_samples, filtered_samples)
 

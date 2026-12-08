@@ -4,10 +4,11 @@ Pydantic v2 schemas for authentication endpoints.
 """
 from __future__ import annotations
 
-from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, Field
+
+from app.schemas.common import UTCDatetime
 
 
 class LoginRequest(BaseModel):
@@ -17,12 +18,21 @@ class LoginRequest(BaseModel):
     password: str = Field(..., min_length=1)
 
 
+class PatientLoginRequest(BaseModel):
+    """Credentials submitted via the Patient Portal login tab."""
+
+    patient_id: str = Field(..., min_length=1, max_length=64)
+    pin: str = Field(..., min_length=1, max_length=64)
+
+
 class TokenResponse(BaseModel):
     """JWT access token returned after successful authentication."""
 
     access_token: str
     token_type: str = "bearer"
     expires_in: int = Field(..., description="Token lifetime in seconds.")
+    role: Literal["admin", "patient"] = "admin"
+    patient_id: Optional[str] = None
 
 
 class DoctorUserPublic(BaseModel):
@@ -36,5 +46,5 @@ class DoctorUserPublic(BaseModel):
     full_name: Optional[str] = None
     is_active: bool
     is_admin: bool
-    last_login: Optional[datetime] = None
-    created_at: datetime
+    last_login: Optional[UTCDatetime] = None
+    created_at: UTCDatetime

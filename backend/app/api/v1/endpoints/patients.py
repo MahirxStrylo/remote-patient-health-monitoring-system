@@ -29,7 +29,12 @@ from app.schemas.patient import (
     PatientUpdate,
 )
 from app.schemas.vitals import VitalReadingPublic
-from app.security.auth import get_current_active_doctor
+from app.security.auth import (
+    AuthPrincipal,
+    assert_patient_scope,
+    get_current_active_doctor,
+    get_current_principal,
+)
 from app.services.ecg_service import get_patient_ecg_recordings
 from app.services.patient_service import (
     create_patient,
@@ -107,9 +112,10 @@ async def create_new_patient(
 async def get_single_patient(
     patient_id: str,
     db: AsyncSession = Depends(get_db),
-    _: DoctorUser = Depends(get_current_active_doctor),
+    principal: AuthPrincipal = Depends(get_current_principal),
 ) -> Patient:
     """Retrieve patient record by patient_id string."""
+    assert_patient_scope(principal, patient_id)
     patient = await get_patient_by_pid(db, patient_id)
     if not patient:
         raise HTTPException(
@@ -205,9 +211,10 @@ async def get_patient_vitals(
     patient_id: str,
     limit: int = Query(100, ge=1, le=500),
     db: AsyncSession = Depends(get_db),
-    _: DoctorUser = Depends(get_current_active_doctor),
+    principal: AuthPrincipal = Depends(get_current_principal),
 ) -> List[VitalReading]:
     """Retrieve historical vital sign measurements for a patient."""
+    assert_patient_scope(principal, patient_id)
     patient = await get_patient_by_pid(db, patient_id)
     if not patient:
         raise HTTPException(
@@ -229,9 +236,10 @@ async def get_patient_ecg_list(
     patient_id: str,
     limit: int = Query(50, ge=1, le=200),
     db: AsyncSession = Depends(get_db),
-    _: DoctorUser = Depends(get_current_active_doctor),
+    principal: AuthPrincipal = Depends(get_current_principal),
 ) -> List[ECGRecordingPublic]:
     """Retrieve historical ECG recordings for a patient."""
+    assert_patient_scope(principal, patient_id)
     patient = await get_patient_by_pid(db, patient_id)
     if not patient:
         raise HTTPException(
@@ -266,10 +274,10 @@ async def get_patient_sessions_list(
     patient_id: str,
     limit: int = Query(50, ge=1, le=200),
     db: AsyncSession = Depends(get_db),
-    _: DoctorUser = Depends(get_current_active_doctor),
+    principal: AuthPrincipal = Depends(get_current_principal),
 ) -> List[ECGRecordingPublic]:
     """Retrieve historical ECG sessions for a patient."""
-    return await get_patient_ecg_list(patient_id=patient_id, limit=limit, db=db, _=_)
+    return await get_patient_ecg_list(patient_id=patient_id, limit=limit, db=db, principal=principal)
 
 
 @router.get("/{patient_id}/notes", response_model=List[NotePublic])
@@ -373,9 +381,10 @@ async def create_patient_prescription(
 async def list_patient_prescriptions(
     patient_id: str,
     db: AsyncSession = Depends(get_db),
-    _: DoctorUser = Depends(get_current_active_doctor),
+    principal: AuthPrincipal = Depends(get_current_principal),
 ) -> List[PrescriptionPublic]:
     """Retrieve all prescriptions previously written for this patient."""
+    assert_patient_scope(principal, patient_id)
     stmt = select(Patient).where(
         (Patient.patient_id == patient_id) | (Patient.id == int(patient_id) if patient_id.isdigit() else False)
     )

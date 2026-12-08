@@ -12,8 +12,11 @@ from fastapi import APIRouter, Body, Depends, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import (
+    AuthPrincipal,
+    assert_patient_scope,
     get_authenticated_device,
     get_current_active_doctor,
+    get_current_principal,
     get_db,
 )
 from app.models.device import Device
@@ -215,9 +218,10 @@ async def get_patient_messages(
     page: int = Query(1, ge=1),
     size: int = Query(100, ge=1, le=250),
     db: AsyncSession = Depends(get_db),
-    _: DoctorUser = Depends(get_current_active_doctor),
+    principal: AuthPrincipal = Depends(get_current_principal),
 ) -> PaginatedMessages:
     """Retrieve a patient's SMS conversation history and unread counter."""
+    assert_patient_scope(principal, patient_id)
     patient = await resolve_patient_by_identifier(db, patient_id)
     skip = (page - 1) * size
     items, total, unread_count = await get_patient_message_history(

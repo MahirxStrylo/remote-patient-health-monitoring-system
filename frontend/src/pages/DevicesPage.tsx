@@ -1,11 +1,14 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
 import {
-  Cpu, Plus, AlertCircle, X, Clock, WifiOff, Copy, Eye, EyeOff, RotateCw, ShieldAlert, Key, Edit3, Smartphone
+  Cpu, Plus, AlertCircle, X, Clock, WifiOff, Copy, Eye, EyeOff, RotateCw, ShieldAlert, Key, Edit3, Smartphone, Radio, Server
 } from 'lucide-react';
 import { api } from '../services/api';
 import type { Device, DeviceCreate, DeviceUpdate, DeviceKeyRotateResponse } from '../types';
 import { formatDistanceToNow, differenceInMinutes } from 'date-fns';
+import DeviceStatusPage from './DeviceStatusPage';
+import SystemStatusPage from './SystemStatusPage';
 
 function DeviceStatusBadge({ lastSeen, isActive }: { lastSeen: string | null; isActive: boolean }) {
   if (!isActive) return <span className="badge-red"><ShieldAlert className="w-3 h-3" />Revoked</span>;
@@ -259,6 +262,11 @@ function EditDeviceModal({ device, onClose }: { device: Device; onClose: () => v
 
 export default function DevicesPage() {
   const qc = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = searchParams.get('tab');
+  const activeTab: 'registry' | 'health' | 'system' =
+    rawTab === 'health' || rawTab === 'system' ? rawTab : 'registry';
+
   const [showAdd, setShowAdd] = useState(false);
   const [editingDevice, setEditingDevice] = useState<Device | null>(null);
   const [newDeviceKey, setNewDeviceKey] = useState<{ deviceId: string; plainKey: string } | null>(null);
@@ -267,6 +275,7 @@ export default function DevicesPage() {
   const { data: devices, isLoading } = useQuery({
     queryKey: ['devices'],
     queryFn: () => api.getDevices(),
+    enabled: activeTab === 'registry',
   });
 
   const rotateMutation = useMutation({
@@ -303,18 +312,51 @@ export default function DevicesPage() {
         <div>
           <h1 className="text-xl font-bold tracking-tight text-clinical-text flex items-center gap-2">
             <Cpu className="w-5 h-5 text-clinical-muted" />
-            Edge Device Registry
+            Devices &amp; Diagnostics
           </h1>
           <p className="text-clinical-muted text-xs mt-0.5">
-            Cryptographic key management, node heartbeat status, and cellular gateway authentication
+            Cryptographic key management, node heartbeat telemetry, and cloud server diagnostics
           </p>
         </div>
 
-        <button className="btn-primary text-xs self-start sm:self-auto" onClick={() => setShowAdd(true)}>
-          <Plus className="w-4 h-4" />
-          Provision New Node
-        </button>
+        {activeTab === 'registry' && (
+          <button className="btn-primary text-xs self-start sm:self-auto" onClick={() => setShowAdd(true)}>
+            <Plus className="w-4 h-4" />
+            Provision New Node
+          </button>
+        )}
       </div>
+
+      {/* Unified Internal Tabs */}
+      <div className="flex items-center gap-2 border-b border-clinical-border overflow-x-auto">
+        {(
+          [
+            { id: 'registry', label: 'Device Registry', icon: Cpu },
+            { id: 'health', label: 'Telemetry Health', icon: Radio },
+            { id: 'system', label: 'System Status', icon: Server },
+          ] as const
+        ).map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setSearchParams(id === 'registry' ? {} : { tab: id })}
+            className={`flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap ${
+              activeTab === id
+                ? 'border-clinical-accent text-clinical-accent'
+                : 'border-transparent text-clinical-muted hover:text-clinical-text'
+            }`}
+          >
+            <Icon className="w-3.5 h-3.5" />
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === 'health' && <DeviceStatusPage embedded />}
+      {activeTab === 'system' && <SystemStatusPage embedded />}
+
+      {activeTab === 'registry' && (
+        <>
 
       {/* Secret Display Banner (Newly Provisioned Key) */}
       {newDeviceKey && (
@@ -470,6 +512,8 @@ export default function DevicesPage() {
           device={editingDevice}
           onClose={() => setEditingDevice(null)}
         />
+      )}
+        </>
       )}
     </div>
   );
