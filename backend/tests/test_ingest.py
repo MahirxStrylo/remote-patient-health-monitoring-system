@@ -398,3 +398,43 @@ async def test_session_lifecycle_completed_rejects_and_incomplete_reconciles(cli
     )
     r4 = await client.post("/api/v1/ingest", json=p4, headers={"X-Device-API-Key": key})
     assert r4.status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_ingest_normalizes_future_skewed_device_timestamp(
+    client: AsyncClient, test_device, test_patient, auth_headers
+):
+    """Future-skewed recorded_at (e.g. local UTC+6 clock stamped with Z) is clamped to server UTC."""
+    from datetime import timedelta
+
+    dev, key = test_device
+    now_utc = datetime.now(timezone.utc)
+    skewed_future = (now_utc + timedelta(hours=6)).isoformat().replace("+00:00", "Z")
+    session_id = "SES-FUTURE-SKEW-01"
+
+    p = create_sample_payload(
+        device_id=dev.device_id,
+        patient_id=test_patient.patient_id,
+        batch_id="BATCH-SKEW-01",
+        session_id=session_id,
+        recorded_at=skewed_future,
+    )
+    resp = await client.post("/api/v1/ingest", json=p, headers={"X-Device-API-Key": key})
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "accepted"
+
+    readings = await client.get(
+        f"/api/v1/patients/{test_patient.patient_id}/readings",
+        headers=auth_headers,
+    )
+    assert readings.status_code == 200
+    rec_str = readings.json()[0]["recorded_at"]
+    assert rec_str.endswith("Z")
+    stored_dt = datetime.fromisoformat(rec_str.replace("Z", "+00:00"))
+    assert abs((stored_dt - now_utc).total_seconds()) < 30
+
+    session_resp = await client.get(f"/api/v1/ecg/sessions/{session_id}", headers=auth_headers)
+    assert session_resp.status_code == 200
+    assert session_resp.json()["started_at"].endswith("Z")
+    started_dt = datetime.fromisoformat(session_resp.json()["started_at"].replace("Z", "+00:00"))
+    assert abs((started_dt - now_utc).total_seconds()) < 30

@@ -17,6 +17,7 @@ from app.models.doctor import DoctorUser
 from app.models.ecg import ECGRecording
 from app.models.patient import Patient
 from app.models.vitals import VitalReading
+from app.schemas.common import UTCDatetime
 from app.security.auth import get_current_active_doctor
 
 router = APIRouter(prefix="/settings", tags=["Settings"])
@@ -28,7 +29,7 @@ class AppSettings(BaseModel):
     max_ecg_samples_per_batch: int
     database_url: str
     total_records: int
-    server_time: str
+    server_time: UTCDatetime
 
 
 @router.get("", response_model=AppSettings)
@@ -55,5 +56,5 @@ async def get_system_settings(
         max_ecg_samples_per_batch=settings.MAX_ECG_SAMPLES_PER_BATCH,
         database_url=safe_db_url,
         total_records=total_records,
-        server_time=datetime.now(timezone.utc).isoformat(),
+        server_time=datetime.now(timezone.utc),
     )

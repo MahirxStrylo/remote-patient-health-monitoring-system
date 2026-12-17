@@ -15,6 +15,7 @@ from app.models.audit import DoctorNote
 from app.models.doctor import DoctorUser
 from app.models.patient import Patient
 from app.models.vitals import VitalReading
+from app.schemas.common import UTCDatetime
 from app.schemas.ecg import ECGRecordingPublic
 from app.schemas.prescription import PrescriptionCreate, PrescriptionPublic
 from app.services.prescription_service import (
@@ -66,8 +67,8 @@ class NotePublic(BaseModel):
     doctor_id: int
     doctor_name: Optional[str] = None
     content: str
-    created_at: str
-    updated_at: str
+    created_at: UTCDatetime
+    updated_at: UTCDatetime
 
 
 @router.get("", response_model=PaginatedPatients)
@@ -304,8 +305,8 @@ async def list_patient_notes(
             doctor_id=n.doctor_id,
             doctor_name=n.doctor.full_name or n.doctor.username if n.doctor else None,
             content=n.content,
-            created_at=n.created_at.isoformat(),
-            updated_at=n.updated_at.isoformat(),
+            created_at=n.created_at,
+            updated_at=n.updated_at,
         )
         for n in notes
     ]
@@ -337,8 +338,8 @@ async def add_doctor_note(
         doctor_id=note.doctor_id,
         doctor_name=doctor.full_name or doctor.username,
         content=note.content,
-        created_at=note.created_at.isoformat(),
-        updated_at=note.updated_at.isoformat(),
+        created_at=note.created_at,
+        updated_at=note.updated_at,
     )
 
 

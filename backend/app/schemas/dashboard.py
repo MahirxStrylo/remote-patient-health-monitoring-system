@@ -4,10 +4,11 @@ Pydantic v2 schemas for the dashboard statistics endpoint.
 """
 from __future__ import annotations
 
-from datetime import datetime
 from typing import List, Optional
 
 from pydantic import BaseModel
+
+from app.schemas.common import UTCDatetime
 
 
 class RecentEvent(BaseModel):
@@ -17,7 +18,7 @@ class RecentEvent(BaseModel):
     actor_type: str
     actor_id: Optional[str] = None
     detail: Optional[str] = None
-    created_at: datetime
+    created_at: UTCDatetime
 
 
 class DashboardStats(BaseModel):

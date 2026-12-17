@@ -8,9 +8,8 @@ import {
 } from 'lucide-react';
 import { api } from '../services/api';
 import type { PatientUpdate } from '../types';
-import { formatDistanceToNow } from 'date-fns';
 import ECGSessionStrip from '../components/ECGSessionStrip';
-import { formatLocalDateTime } from '../utils/dateTime';
+import { formatLocalDateTime, formatLocalDistance, getUtcAgeMs } from '../utils/dateTime';
 
 type DetailTab = 'overview' | 'history' | 'ecg' | 'prescriptions' | 'messages';
 
@@ -267,9 +266,8 @@ export default function PatientDetailPage() {
     );
   }
 
-  const isStale = latestAny
-    ? Date.now() - new Date(latestAny.recorded_at || latestAny.created_at).getTime() > 60 * 60 * 1000
-    : false;
+  const latestAgeMs = latestAny ? getUtcAgeMs(latestAny.recorded_at || latestAny.created_at) : null;
+  const isStale = latestAgeMs !== null ? latestAgeMs > 60 * 60 * 1000 : false;
 
   const smsItems = smsHistory?.items ?? [];
 
@@ -516,7 +514,7 @@ export default function PatientDetailPage() {
                     <div className="text-clinical-text text-xs whitespace-pre-wrap leading-relaxed">{note.content}</div>
                     <div className="text-clinical-muted text-[10px] mt-2 font-mono tabular-nums flex items-center gap-1.5">
                       <Clock className="w-3 h-3" />
-                      {formatLocalDateTime(note.created_at)} ({formatDistanceToNow(new Date(note.created_at), { addSuffix: true })})
+                      {formatLocalDateTime(note.created_at)} ({formatLocalDistance(note.created_at)})
                     </div>
                   </div>
                 ))

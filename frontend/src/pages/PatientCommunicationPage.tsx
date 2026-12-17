@@ -12,7 +12,12 @@ import type {
   PatientMessage,
   MessageStatus,
 } from '../types';
-import { format, formatDistanceToNow } from 'date-fns';
+import {
+  formatLocalDateTime,
+  formatLocalDistance,
+  formatLocalTimeOnly,
+  getUtcAgeMs,
+} from '../utils/dateTime';
 import { analyzeSmsComposer } from '../utils/sms';
 
 function generateIdempotencyKey(): string {
@@ -685,7 +690,7 @@ export default function PatientCommunicationPage() {
                         )}
                         {c.last_message_at && (
                           <span className="text-[10px] text-clinical-muted tabular-nums">
-                            {formatDistanceToNow(new Date(c.last_message_at), { addSuffix: true })}
+                            {formatLocalDistance(c.last_message_at)}
                           </span>
                         )}
                       </div>
@@ -992,7 +997,7 @@ export default function PatientCommunicationPage() {
                             msg.status === 'DELIVERY_UNCERTAIN' ||
                             (msg.status === 'QUEUED' &&
                               msg.lease_expires_at &&
-                              new Date(msg.lease_expires_at).getTime() <= Date.now())) && (
+                              (getUtcAgeMs(msg.lease_expires_at) ?? -1) >= 0)) && (
                               <div
                                 className={`p-2.5 rounded-lg border text-[11px] flex flex-col gap-2 ${
                                   msg.status === 'FAILED'
@@ -1109,32 +1114,32 @@ export default function PatientCommunicationPage() {
                             <div className="flex items-center gap-2.5 flex-wrap font-mono tabular-nums">
                               <span>ID: {msg.message_uid}</span>
                               <span>
-                                Created: {format(new Date(msg.created_at), 'MM/dd HH:mm:ss')}
+                                Created: {formatLocalDateTime(msg.created_at)}
                               </span>
                               {msg.device_acknowledged_at && !isIncoming && (
                                 <span>
-                                  ESP32 Ack: {format(new Date(msg.device_acknowledged_at), 'HH:mm:ss')}
+                                  ESP32 Ack: {formatLocalTimeOnly(msg.device_acknowledged_at)}
                                 </span>
                               )}
                               {msg.network_accepted_at && (
                                 <span className="text-clinical-accent">
-                                  SMSC +CMGS: {format(new Date(msg.network_accepted_at), 'HH:mm:ss')}
+                                  SMSC +CMGS: {formatLocalTimeOnly(msg.network_accepted_at)}
                                   {msg.sms_reference ? ` (ref ${msg.sms_reference})` : ''}
                                 </span>
                               )}
                               {msg.delivered_at && (
                                 <span className="text-clinical-success font-semibold">
-                                  Delivered (+CDS): {format(new Date(msg.delivered_at), 'HH:mm:ss')}
+                                  Delivered (+CDS): {formatLocalTimeOnly(msg.delivered_at)}
                                 </span>
                               )}
                               {msg.received_at && isIncoming && (
                                 <span>
-                                  Received: {format(new Date(msg.received_at), 'MM/dd HH:mm:ss')}
+                                  Received: {formatLocalDateTime(msg.received_at)}
                                 </span>
                               )}
                               {msg.reviewed_at && (
                                 <span className="text-clinical-success">
-                                  Reviewed: {format(new Date(msg.reviewed_at), 'HH:mm:ss')}
+                                  Reviewed: {formatLocalTimeOnly(msg.reviewed_at)}
                                   {msg.reviewed_by_doctor_name ? ` (${msg.reviewed_by_doctor_name})` : ''}
                                 </span>
                               )}

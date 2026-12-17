@@ -295,3 +295,23 @@ def test_sos_filtering_zero_phase_and_stability():
     assert all(filt_gap[i] is None for i in range(1000, 1500))
     assert filt_gap[0] is not None
     assert filt_gap[1500] is not None
+
+
+def test_notch_filter_suppresses_50hz_mains_interference():
+    """Verify 50 Hz mains interference is strongly suppressed while preserving 10 Hz ECG components."""
+    from app.services.ecg_service import filter_ecg_signal
+    import numpy as np
+
+    t = np.linspace(0, 4, 1000, endpoint=False)
+    mains_50hz = 1200 * np.sin(2 * np.pi * 50.0 * t)
+    ecg_10hz = 250 * np.sin(2 * np.pi * 10.0 * t)
+    raw = [int(val) for val in (2048 + mains_50hz + ecg_10hz)]
+
+    filtered = filter_ecg_signal(raw, sampling_rate_hz=250)
+    arr = np.array(filtered, dtype=float) - np.median(filtered)
+    freqs = np.fft.rfftfreq(len(arr), d=1.0 / 250.0)
+    mags = np.abs(np.fft.rfft(arr))
+
+    mag_50 = mags[np.argmin(np.abs(freqs - 50.0))]
+    mag_10 = mags[np.argmin(np.abs(freqs - 10.0))]
+    assert mag_50 < mag_10 * 0.15

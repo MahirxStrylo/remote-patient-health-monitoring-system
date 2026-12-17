@@ -5,10 +5,11 @@ sequence tracking, physiological sensor validation, and duplicate reconciliation
 """
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Any, List, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
+
+from app.schemas.common import UTCDatetime
 
 
 class IngestPayload(BaseModel):
@@ -22,7 +23,7 @@ class IngestPayload(BaseModel):
     session_id: Optional[str] = Field(None, max_length=64, description="Parent ECG session UUID. Auto-assigned if omitted.")
     batch_id: str = Field(..., min_length=1, max_length=128, description="Globally unique batch identifier.")
     sequence_number: int = Field(1, ge=1, description="Strictly increasing 1-based sequence index within the session.")
-    recorded_at: datetime = Field(..., description="Timestamp of first sample in this batch.")
+    recorded_at: UTCDatetime = Field(..., description="Timestamp of first sample in this batch.")
 
     # ECG
     ecg_sampling_rate_hz: int = Field(250, ge=1, le=10_000, description="ADC sampling frequency in Hz.")

@@ -233,7 +233,7 @@ export default function VitalsHistoryPage() {
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-clinical-border text-clinical-muted bg-recessed">
-                  <th className="px-5 py-3 font-semibold uppercase tracking-wider">Timestamp (UTC)</th>
+                  <th className="px-5 py-3 font-semibold uppercase tracking-wider">Timestamp</th>
                   <th className="px-5 py-3 font-semibold uppercase tracking-wider">Heart Rate</th>
                   <th className="px-5 py-3 font-semibold uppercase tracking-wider">SpO₂</th>
                   <th className="px-5 py-3 font-semibold uppercase tracking-wider">Temperature</th>

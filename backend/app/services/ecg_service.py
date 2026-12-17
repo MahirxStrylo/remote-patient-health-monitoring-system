@@ -23,6 +23,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.ecg import ECGBatch, ECGSession
+from app.schemas.common import ensure_utc_datetime, serialize_utc_datetime
 
 logger = logging.getLogger(__name__)
 
@@ -48,13 +49,24 @@ def filter_ecg_signal(
     n = len(samples)
     nyquist = sampling_rate_hz / 2.0
     lowcut = 0.5 / nyquist
-    highcut = min(40.0 / nyquist, 0.95)
+    highcut = min(35.0 / nyquist, 0.95)
 
     try:
-        sos = sp_signal.butter(2, [lowcut, highcut], btype="bandpass", output="sos")
+        sos = sp_signal.butter(4, [lowcut, highcut], btype="bandpass", output="sos")
+        sos_fallback = sp_signal.butter(2, [lowcut, highcut], btype="bandpass", output="sos")
     except Exception as exc:
         logger.warning("Failed to design bandpass filter: %s", exc)
         sos = None
+        sos_fallback = None
+
+    notch_filters = []
+    for mains_hz in (50.0, 60.0):
+        if sampling_rate_hz > (mains_hz * 2.1):
+            try:
+                b_n, a_n = sp_signal.iirnotch(mains_hz, 25.0, float(sampling_rate_hz))
+                notch_filters.append((b_n, a_n))
+            except Exception as exc:
+                logger.debug("Failed to design %.0f Hz notch filter: %s", mains_hz, exc)
 
     while idx < n:
         if samples[idx] is None:
@@ -73,9 +85,15 @@ def filter_ecg_signal(
 
         if sos is not None and seg_len >= 15:
             try:
-                # Zero-phase forward-backward filtering using second-order sections
-                padlen = min(15, seg_len - 1)
-                filtered_seg = sp_signal.sosfiltfilt(sos, seg, padlen=padlen)
+                # Zero-phase forward-backward notch + bandpass filtering
+                filtered_seg = seg
+                for b_n, a_n in notch_filters:
+                    notch_padlen = min(9, seg_len - 1)
+                    filtered_seg = sp_signal.filtfilt(b_n, a_n, filtered_seg, padlen=notch_padlen)
+
+                active_sos = sos if seg_len >= 32 else sos_fallback
+                padlen = min(27, seg_len - 1) if seg_len >= 32 else min(12, seg_len - 1)
+                filtered_seg = sp_signal.sosfiltfilt(active_sos, filtered_seg, padlen=padlen)
                 # Offset to nominal visual center (median of segment)
                 baseline = np.median(seg)
                 filtered_seg = filtered_seg + baseline
@@ -342,8 +360,8 @@ def generate_csv_bytes(
     writer.writerow(["# Remote Health Monitoring System - ECG Session Export"])
     writer.writerow(["# Session ID", session.session_id])
     writer.writerow(["# Patient DB ID", session.patient_id])
-    writer.writerow(["# Started At (UTC)", session.started_at.isoformat()])
-    writer.writerow(["# Ended At (UTC)", session.ended_at.isoformat() if session.ended_at else "IN_PROGRESS"])
+    writer.writerow(["# Started At (UTC)", serialize_utc_datetime(session.started_at)])
+    writer.writerow(["# Ended At (UTC)", serialize_utc_datetime(session.ended_at) if session.ended_at else "IN_PROGRESS"])
     writer.writerow(["# Status", session.status])
     writer.writerow(["# Sampling Frequency (Hz)", sr])
     writer.writerow(["# Signal Unit", session.unit])
@@ -398,7 +416,7 @@ def generate_png_bytes(
     # If filtered signal provided, overlay in bright white/emerald
     if filtered and any(f is not None for f in filtered):
         y_filt = np.array([float(f) if f is not None else np.nan for f in filtered])
-        ax.plot(t, y_filt, color="#10b981", linewidth=1.1, alpha=0.85, label="Filtered ECG (0.5-40Hz)")
+        ax.plot(t, y_filt, color="#10b981", linewidth=1.1, alpha=0.85, label="Filtered ECG (Notch + 0.5-35Hz)")
 
     # ECG grid emulation
     ax.grid(True, which="major", color="#1e3a5f", linestyle="-", linewidth=0.6, alpha=0.8)
@@ -416,7 +434,7 @@ def generate_png_bytes(
     lead_text = " [LEAD-OFF DETECTED]" if session.lead_off_count > 0 else ""
     title = (
         f"ECG Session: {session.session_id[:8]}... | Status: {session.status} | "
-        f"{session.started_at.strftime('%Y-%m-%d %H:%M:%S UTC')} | "
+        f"{ensure_utc_datetime(session.started_at).strftime('%Y-%m-%d %H:%M:%S UTC')} | "
         f"{sr} Hz | {n} entries ({n / sr:.2f}s){sim_text}{lead_text}"
     )
     ax.set_title(title, color="#e2e8f0", fontsize=10, pad=10, fontweight="medium")

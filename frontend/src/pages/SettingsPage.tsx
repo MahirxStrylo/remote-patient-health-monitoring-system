@@ -3,6 +3,7 @@ import {
   Settings, Server, Info, Activity, Cpu, Heart, Thermometer, Droplet
 } from 'lucide-react';
 import { api } from '../services/api';
+import { formatLocalDateTime } from '../utils/dateTime';
 
 export default function SettingsPage() {
   const { data: settings, isLoading } = useQuery({ queryKey: ['settings'], queryFn: api.getSettings });
@@ -46,7 +47,7 @@ export default function SettingsPage() {
                       ? 'Connected (Operational)'
                       : 'Unavailable',
                 },
-                { label: 'Server Time (UTC)', value: settings?.server_time ? new Date(settings.server_time).toUTCString() : '—' },
+                { label: 'Server Time', value: settings?.server_time ? formatLocalDateTime(settings.server_time) : '—' },
                 { label: 'Total Ingested Records', value: settings?.total_records?.toLocaleString() ?? '—' },
                 { label: 'Max ECG Samples / Batch', value: `${settings?.max_ecg_samples_per_batch ?? 10000} samples` },
                 { label: 'Stale Telemetry Threshold', value: `${settings?.stale_reading_threshold_minutes ?? 15} minutes` },

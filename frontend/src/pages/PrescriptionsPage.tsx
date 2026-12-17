@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { api } from '../services/api';
 import type { Prescription, PrescriptionCreate } from '../types';
-import { format } from 'date-fns';
+import { formatLocalDateTime, formatLocalShortDateTime, formatLocalTimeOnly } from '../utils/dateTime';
 import { analyzeSmsComposer, formatPrescriptionSms } from '../utils/sms';
 
 function StatusBadge({ status }: {
@@ -461,7 +461,7 @@ function PrescriptionDetailModal({
             <div>
               <div className="text-[11px] text-clinical-muted font-medium">ISSUED AT</div>
               <div className="text-xs text-clinical-text font-mono tabular-nums mt-0.5">
-                {format(new Date(prescription.created_at), 'MM/dd HH:mm')}
+                {formatLocalShortDateTime(prescription.created_at)}
               </div>
             </div>
             <div>
@@ -516,13 +516,13 @@ function PrescriptionDetailModal({
             <div className="space-y-2 text-xs tabular-nums">
               <div className="flex items-center justify-between text-clinical-text">
                 <span>1. Issued by Doctor:</span>
-                <span className="font-mono text-clinical-muted">{format(new Date(prescription.created_at), 'yyyy-MM-dd HH:mm:ss')}</span>
+                <span className="font-mono text-clinical-muted">{formatLocalDateTime(prescription.created_at)}</span>
               </div>
               <div className="flex items-center justify-between text-clinical-text">
                 <span>2. Delivered to Device Inbox:</span>
                 <span className="font-mono">
                   {prescription.delivered_at ? (
-                    <span className="text-clinical-accent font-semibold">{format(new Date(prescription.delivered_at), 'yyyy-MM-dd HH:mm:ss')}</span>
+                    <span className="text-clinical-accent font-semibold">{formatLocalDateTime(prescription.delivered_at)}</span>
                   ) : (
                     <span className="text-clinical-warning italic">Awaiting device poll…</span>
                   )}
@@ -532,7 +532,7 @@ function PrescriptionDetailModal({
                 <span>3. Patient Confirmed (Hardware):</span>
                 <span className="font-mono">
                   {prescription.acknowledged_at ? (
-                    <span className="text-clinical-success font-semibold">{format(new Date(prescription.acknowledged_at), 'yyyy-MM-dd HH:mm:ss')}</span>
+                    <span className="text-clinical-success font-semibold">{formatLocalDateTime(prescription.acknowledged_at)}</span>
                   ) : (
                     <span className="text-clinical-muted italic">Pending confirmation…</span>
                   )}
@@ -793,7 +793,7 @@ export default function PrescriptionsPage() {
                     <td className="py-3 px-4 tabular-nums">
                       <div className="font-mono text-xs text-clinical-text font-semibold">#{p.id}</div>
                       <div className="text-[11px] text-clinical-muted font-mono">
-                        {format(new Date(p.created_at), 'MM/dd HH:mm')}
+                        {formatLocalShortDateTime(p.created_at)}
                       </div>
                     </td>
                     <td className="py-3 px-4">
@@ -830,7 +830,7 @@ export default function PrescriptionsPage() {
                       />
                       {p.acknowledged_at && (
                         <div className="text-[10px] text-clinical-success font-mono tabular-nums mt-0.5">
-                          Ack: {format(new Date(p.acknowledged_at), 'HH:mm:ss')}
+                          Ack: {formatLocalTimeOnly(p.acknowledged_at)}
                         </div>
                       )}
                     </td>

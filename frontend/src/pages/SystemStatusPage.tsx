@@ -3,7 +3,7 @@ import {
   Server, Database, Shield, Radio, RefreshCw, Cpu, Activity
 } from 'lucide-react';
 import { api } from '../services/api';
-import { format } from 'date-fns';
+import { formatLocalDateTime } from '../utils/dateTime';
 
 export default function SystemStatusPage({ embedded = false }: { embedded?: boolean }) {
   const { data: health, refetch: refetchHealth, isFetching } = useQuery({
@@ -173,7 +173,7 @@ export default function SystemStatusPage({ embedded = false }: { embedded?: bool
             <table className="w-full text-left">
               <thead>
                 <tr className="border-b border-clinical-border text-xs font-semibold text-clinical-muted uppercase bg-recessed">
-                  <th className="px-5 py-3">Timestamp (UTC)</th>
+                  <th className="px-5 py-3">Timestamp</th>
                   <th className="px-5 py-3">Event Type</th>
                   <th className="px-5 py-3">Actor</th>
                   <th className="px-5 py-3">Audit Details</th>
@@ -183,7 +183,7 @@ export default function SystemStatusPage({ embedded = false }: { embedded?: bool
                 {stats.recent_events.map((ev, i) => (
                   <tr key={i} className="table-row">
                     <td className="px-5 py-3 font-mono tabular-nums text-clinical-muted">
-                      {format(new Date(ev.created_at), 'yyyy-MM-dd HH:mm:ss')}
+                      {formatLocalDateTime(ev.created_at)}
                     </td>
                     <td className="px-5 py-3">
                       <span

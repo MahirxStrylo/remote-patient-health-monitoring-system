@@ -311,3 +311,36 @@ async def test_patient_role_isolation_and_utc_timestamps(
         else:
             r_adm = await client.patch(url, json=body, headers=p1_headers)
         assert r_adm.status_code == 403, f"Expected 403 on {method} {url}, got {r_adm.status_code}"
+
+    # Admin routes also serialize explicit UTC "Z" timestamps (dashboard/audit, settings, notes, devices)
+    note_create = await client.post(
+        "/api/v1/patients/P001/notes",
+        json={"content": "Timestamp verification note"},
+        headers=auth_headers,
+    )
+    assert note_create.status_code == 201
+    assert note_create.json()["created_at"].endswith("Z")
+    assert note_create.json()["updated_at"].endswith("Z")
+
+    notes_list = await client.get("/api/v1/patients/P001/notes", headers=auth_headers)
+    assert notes_list.status_code == 200
+    assert notes_list.json()[0]["created_at"].endswith("Z")
+    assert notes_list.json()[0]["updated_at"].endswith("Z")
+
+    dash_resp = await client.get("/api/v1/dashboard/stats", headers=auth_headers)
+    assert dash_resp.status_code == 200
+    assert len(dash_resp.json()["recent_events"]) >= 1
+    for ev in dash_resp.json()["recent_events"]:
+        assert ev["created_at"].endswith("Z")
+
+    settings_resp = await client.get("/api/v1/settings", headers=auth_headers)
+    assert settings_resp.status_code == 200
+    assert settings_resp.json()["server_time"].endswith("Z")
+
+    devices_resp = await client.get("/api/v1/devices", headers=auth_headers)
+    assert devices_resp.status_code == 200
+    assert len(devices_resp.json()) >= 1
+    for dev in devices_resp.json():
+        assert dev["created_at"].endswith("Z")
+        if dev["last_seen"] is not None:
+            assert dev["last_seen"].endswith("Z")

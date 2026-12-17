@@ -6,14 +6,14 @@ import {
 } from 'lucide-react';
 import { api } from '../services/api';
 import type { Device, DeviceCreate, DeviceUpdate, DeviceKeyRotateResponse } from '../types';
-import { formatDistanceToNow, differenceInMinutes } from 'date-fns';
+import { formatLocalDistance, getUtcMinutesAgo } from '../utils/dateTime';
 import DeviceStatusPage from './DeviceStatusPage';
 import SystemStatusPage from './SystemStatusPage';
 
 function DeviceStatusBadge({ lastSeen, isActive }: { lastSeen: string | null; isActive: boolean }) {
   if (!isActive) return <span className="badge-red"><ShieldAlert className="w-3 h-3" />Revoked</span>;
-  if (!lastSeen) return <span className="badge-gray"><WifiOff className="w-3 h-3" />Never Seen</span>;
-  const mins = differenceInMinutes(new Date(), new Date(lastSeen));
+  const mins = getUtcMinutesAgo(lastSeen);
+  if (mins === null) return <span className="badge-gray"><WifiOff className="w-3 h-3" />Never Seen</span>;
   if (mins < 10) return (
     <span className="badge-green">
       <span className="w-1.5 h-1.5 rounded-full bg-current" />
@@ -455,7 +455,7 @@ export default function DevicesPage() {
                     </td>
 
                     <td className="px-5 py-3.5 text-clinical-muted text-[11px] hidden lg:table-cell font-mono tabular-nums">
-                      {d.last_seen ? formatDistanceToNow(new Date(d.last_seen), { addSuffix: true }) : 'Never'}
+                      {formatLocalDistance(d.last_seen, 'Never')}
                     </td>
 
                     <td className="px-5 py-3.5 text-right space-x-2">

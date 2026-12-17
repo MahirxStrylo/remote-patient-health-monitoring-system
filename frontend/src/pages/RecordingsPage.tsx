@@ -5,7 +5,7 @@ import {
   Activity, Search, Filter, Eye, AlertTriangle, CheckCircle, Clock, Zap
 } from 'lucide-react';
 import { api } from '../services/api';
-import { format } from 'date-fns';
+import { formatLocalDateTime } from '../utils/dateTime';
 
 function SessionStatusBadge({ status }: { status: string }) {
   switch (status) {
@@ -173,7 +173,7 @@ export default function RecordingsPage() {
                       </td>
 
                       <td className="px-5 py-3.5 text-clinical-muted text-[11px] hidden md:table-cell font-mono tabular-nums">
-                        {format(new Date(s.started_at), 'yyyy-MM-dd HH:mm:ss')}
+                        {formatLocalDateTime(s.started_at)}
                       </td>
 
                       <td className="px-5 py-3.5 text-right">

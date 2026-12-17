@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 
 from fastapi import HTTPException, status
@@ -26,6 +26,7 @@ from app.models.device import Device
 from app.models.ecg import ECGBatch, ECGSession
 from app.models.patient import Patient
 from app.models.vitals import DeviceUpload, VitalReading
+from app.schemas.common import ensure_utc_datetime
 from app.schemas.ingest import IngestPayload, IngestResponse
 from app.services.device_service import update_device_heartbeat
 from app.services.ecg_service import get_or_create_ecg_session
@@ -129,11 +130,20 @@ async def process_ingest(
         )
 
     # Normalize unsynced RTC/epoch timestamps (e.g. 1970-01-01 when edge clock failed to sync)
-    effective_recorded_at = (
-        payload.recorded_at
-        if payload.recorded_at.year >= 2020
-        else datetime.now(timezone.utc)
-    )
+    # and future-skewed cellular NITZ timestamps (e.g. local UTC+6 clock falsely suffixed with 'Z').
+    now_utc = datetime.now(timezone.utc)
+    recorded_at_utc = ensure_utc_datetime(payload.recorded_at)
+    max_allowed_future = now_utc + timedelta(minutes=5)
+    if recorded_at_utc.year < 2020 or recorded_at_utc > max_allowed_future:
+        logger.warning(
+            "Normalizing skewed device recorded_at (%s) from device %r to server UTC (%s).",
+            recorded_at_utc.isoformat(),
+            device.device_id,
+            now_utc.isoformat(),
+        )
+        effective_recorded_at = now_utc
+    else:
+        effective_recorded_at = recorded_at_utc
 
     # 4. Transactional persistence with concurrency race-condition handling
     try:

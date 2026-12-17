@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { api } from '../services/api';
 import { useTheme } from '../hooks/useTheme';
-import { format } from 'date-fns';
+import { formatLocalDateTime } from '../utils/dateTime';
 import Plot from 'react-plotly.js';
 
 function AIInsightCard({
@@ -264,7 +264,7 @@ export default function ECGViewerPage() {
               </span>
             </div>
             <p className="text-clinical-muted text-xs mt-1 tabular-nums">
-              Started {format(new Date(recording.started_at || recording.recorded_at || recording.created_at), 'MMMM d, yyyy HH:mm:ss')} ·{' '}
+              Started {formatLocalDateTime(recording.started_at || recording.recorded_at || recording.created_at)} ·{' '}
               <span className="font-mono text-clinical-text font-semibold">{recording.total_samples || recording.sample_count || 0}</span> samples @ {recording.sampling_rate_hz} Hz ·{' '}
               {samples ? <span className="font-mono text-clinical-accent">{samples.duration_seconds.toFixed(2)}s duration</span> : '…'}
             </p>
@@ -320,7 +320,7 @@ export default function ECGViewerPage() {
                   : 'text-clinical-muted hover:text-clinical-text'
               }`}
             >
-              0.5–40 Hz Zero-Phase SOS Bandpass
+              50/60 Hz Notch + 0.5–35 Hz SOS
             </button>
             <button
               type="button"

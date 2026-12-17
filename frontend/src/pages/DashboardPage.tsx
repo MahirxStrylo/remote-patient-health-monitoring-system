@@ -5,7 +5,7 @@ import {
   Plus, FileText, ShieldCheck, Radio, ArrowUpRight, MessageSquare
 } from 'lucide-react';
 import { api } from '../services/api';
-import { formatDistanceToNow, format } from 'date-fns';
+import { formatLocalDistance, formatLocalShortDateTime } from '../utils/dateTime';
 
 export default function DashboardPage() {
   const { data: stats, isLoading: statsLoading, error: statsError } = useQuery({
@@ -249,7 +249,7 @@ export default function DashboardPage() {
                       </div>
                     </div>
                     <div className="text-right text-[11px] text-clinical-muted font-mono tabular-nums flex-shrink-0">
-                      {format(new Date(rx.created_at), 'MM/dd HH:mm')}
+                      {formatLocalShortDateTime(rx.created_at)}
                     </div>
                   </div>
                 ))}
@@ -278,7 +278,7 @@ export default function DashboardPage() {
                       <div className="text-clinical-text font-medium truncate">{ev.detail ?? ev.event_type}</div>
                       <div className="text-clinical-muted text-[10px] flex items-center justify-between mt-0.5 tabular-nums">
                         <span className="font-mono text-clinical-accent">{ev.actor_id || 'ESP32'}</span>
-                        <span>{formatDistanceToNow(new Date(ev.created_at), { addSuffix: true })}</span>
+                        <span>{formatLocalDistance(ev.created_at)}</span>
                       </div>
                     </div>
                   </div>

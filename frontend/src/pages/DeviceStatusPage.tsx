@@ -3,7 +3,7 @@ import {
   Cpu, CheckCircle, Clock, WifiOff, RefreshCw, Key, AlertCircle, HardDrive
 } from 'lucide-react';
 import { api } from '../services/api';
-import { differenceInMinutes, formatDistanceToNow } from 'date-fns';
+import { formatLocalDistance, getUtcMinutesAgo } from '../utils/dateTime';
 
 export default function DeviceStatusPage({ embedded = false }: { embedded?: boolean }) {
   const { data: devices, isLoading, refetch, isFetching } = useQuery({
@@ -13,9 +13,18 @@ export default function DeviceStatusPage({ embedded = false }: { embedded?: bool
   });
 
   const allDevices = devices ?? [];
-  const onlineCount = allDevices.filter(d => d.is_active && d.last_seen && differenceInMinutes(new Date(), new Date(d.last_seen)) < 10).length;
-  const staleCount = allDevices.filter(d => d.is_active && d.last_seen && differenceInMinutes(new Date(), new Date(d.last_seen)) >= 10 && differenceInMinutes(new Date(), new Date(d.last_seen)) < 60).length;
-  const offlineCount = allDevices.filter(d => !d.is_active || !d.last_seen || differenceInMinutes(new Date(), new Date(d.last_seen)) >= 60).length;
+  const onlineCount = allDevices.filter(d => {
+    const mins = getUtcMinutesAgo(d.last_seen);
+    return d.is_active && mins !== null && mins < 10;
+  }).length;
+  const staleCount = allDevices.filter(d => {
+    const mins = getUtcMinutesAgo(d.last_seen);
+    return d.is_active && mins !== null && mins >= 10 && mins < 60;
+  }).length;
+  const offlineCount = allDevices.filter(d => {
+    const mins = getUtcMinutesAgo(d.last_seen);
+    return !d.is_active || mins === null || mins >= 60;
+  }).length;
 
   return (
     <div className="space-y-6 max-w-7xl">
@@ -115,7 +124,7 @@ export default function DeviceStatusPage({ embedded = false }: { embedded?: bool
               </thead>
               <tbody className="divide-y divide-clinical-border">
                 {allDevices.map(d => {
-                  const mins = d.last_seen ? differenceInMinutes(new Date(), new Date(d.last_seen)) : null;
+                  const mins = getUtcMinutesAgo(d.last_seen);
                   const isOnline = d.is_active && mins !== null && mins < 10;
                   const isStale = d.is_active && mins !== null && mins >= 10 && mins < 60;
 
@@ -165,7 +174,7 @@ export default function DeviceStatusPage({ embedded = false }: { embedded?: bool
 
                       <td className="px-5 py-4 text-xs tabular-nums">
                         <div className="text-clinical-text">
-                          {d.last_seen ? formatDistanceToNow(new Date(d.last_seen), { addSuffix: true }) : 'Never'}
+                          {formatLocalDistance(d.last_seen, 'Never')}
                         </div>
                         {d.last_batch_id && (
                           <div className="font-mono text-clinical-muted text-[11px] mt-0.5 truncate max-w-[180px]">

@@ -4,7 +4,6 @@ Pydantic v2 schemas for bidirectional SMS patient communication.
 """
 from __future__ import annotations
 
-from datetime import datetime
 import re
 from typing import List, Literal, Optional
 
@@ -211,8 +210,8 @@ class DevicePendingOutgoingItem(BaseModel):
     recipient_phone: str
     body: str
     status: str
-    created_at: datetime
-    lease_expires_at: Optional[datetime] = None
+    created_at: UTCDatetime
+    lease_expires_at: Optional[UTCDatetime] = None
     lease_token: Optional[str] = None
     sms_encoding: Optional[str] = None
     concat_ref: Optional[int] = None
@@ -262,8 +261,8 @@ class DeviceRetrievalAckResponse(BaseModel):
     message_id: int
     delivery_status: str
     device_acknowledged: bool = True
-    device_acknowledged_at: datetime
-    lease_expires_at: Optional[datetime] = None
+    device_acknowledged_at: UTCDatetime
+    lease_expires_at: Optional[UTCDatetime] = None
     lease_token: Optional[str] = None
 
 
@@ -330,7 +329,7 @@ class DeviceSegmentResultUpdate(BaseModel):
     delivery_confirmed: bool = False
     cds_status_code: Optional[int] = Field(None, ge=0, le=255)
     cds_raw_timestamp: Optional[str] = Field(None, max_length=48)
-    cds_timestamp: Optional[datetime] = None
+    cds_timestamp: Optional[UTCDatetime] = None
     error_code: Optional[str] = Field(None, max_length=64)
     error_message: Optional[str] = Field(None, max_length=512)
 
@@ -399,7 +398,7 @@ class DeviceSmsResultResponse(BaseModel):
     has_partial_transmission: bool = False
     segments: List[MessageSegmentPublic] = Field(default_factory=list)
     delivery_confirmed: bool = False
-    updated_at: datetime
+    updated_at: UTCDatetime
 
 
 class DeviceDeliveryReportRequest(BaseModel):
@@ -413,7 +412,7 @@ class DeviceDeliveryReportRequest(BaseModel):
     sms_reference: str = Field(..., min_length=1, max_length=32)
     recipient_phone: str = Field(..., min_length=3, max_length=32)
     cds_status_code: int = Field(..., ge=0, le=255)
-    cds_timestamp: Optional[datetime] = None
+    cds_timestamp: Optional[UTCDatetime] = None
     cds_raw_timestamp: Optional[str] = Field(None, max_length=48)
     matched_message_uid: Optional[str] = Field(None, max_length=64)
     matched_segment_index: Optional[int] = Field(None, ge=1, le=24)
@@ -484,7 +483,7 @@ class DeviceIncomingSmsRequest(BaseModel):
         max_length=1600,
         description="SMS text content received from patient.",
     )
-    received_at: Optional[datetime] = Field(
+    received_at: Optional[UTCDatetime] = Field(
         None,
         description="UTC timestamp parsed from GSM SMSC header (+CMGR); required if external_message_id omitted.",
     )
