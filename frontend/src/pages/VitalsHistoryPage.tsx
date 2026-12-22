@@ -21,7 +21,7 @@ export default function VitalsHistoryPage() {
     queryKey: ['patient-vitals-history', currentPatient],
     queryFn: () => api.getPatientVitals(currentPatient, 100),
     enabled: !!currentPatient,
-    refetchInterval: 10000,
+    refetchInterval: 30_000,
   });
 
   const vitals = vitalsData ?? [];

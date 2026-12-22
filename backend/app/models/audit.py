@@ -74,12 +74,12 @@ class DoctorNote(TimestampMixin, Base):
     patient: Mapped["Patient"] = relationship(
         "Patient",
         back_populates="doctor_notes",
-        lazy="selectin",
+        lazy="noload",
     )
     doctor: Mapped["DoctorUser"] = relationship(
         "DoctorUser",
         back_populates="notes",
-        lazy="selectin",
+        lazy="noload",
     )
 
     def __repr__(self) -> str:

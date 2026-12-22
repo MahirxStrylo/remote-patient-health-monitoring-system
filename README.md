@@ -1,253 +1,219 @@
-# Remote Patient Health Monitoring System (IoT Telehealth Platform)
+<div align="center">
 
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
-[![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](https://python.org)
-[![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)](https://react.dev)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
-[![Vite](https://img.shields.io/badge/Vite-6.0-646CFF?logo=vite&logoColor=white)](https://vitejs.dev)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org)
-[![Tests](https://img.shields.io/badge/Pytest-45%20Passed-success)](https://docs.pytest.org)
-[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+# Remote Patient Health Monitoring System
 
-An end-to-end, dual-database IoT Remote Patient Health Monitoring System specifically engineered for continuous physiological telemetry in rural and off-grid health clinics via embedded microcontrollers and cellular (2G/GPRS) connectivity.
+**Low-Cost Off-Grid Rural Telehealth Platform — ESP32 + 2G GSM/GPRS + FastAPI + React**
 
-Built as an academic engineering research prototype with a decoupled **FastAPI** backend, **React 18 + TypeScript + Vite** clinical dashboard, **Plotly.js** hardware-precision ECG waveform reconstructor, **Dual SQLite / PostgreSQL async engine**, and remote **Doctor-to-Patient Prescription Dispatch** to a 20x4 character LCD screen with physical hardware confirmation.
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115-0D7A5F?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
+[![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
+[![React](https://img.shields.io/badge/React-18-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.6-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org)
+[![ESP32](https://img.shields.io/badge/ESP32-SIM800L%202G-E7352C?style=for-the-badge&logo=espressif&logoColor=white)](docs/HARDWARE_INTEGRATION.md)
+[![Pytest](https://img.shields.io/badge/Pytest-98%20Passed-16A34A?style=for-the-badge&logo=pytest&logoColor=white)](backend/tests)
+
+<p align="center">
+  <a href="#-system-architecture">Architecture</a> •
+  <a href="#-hardware-circuit--pinout">Hardware Circuit</a> •
+  <a href="#-key-capabilities">Key Capabilities</a> •
+  <a href="#-quick-start">Quick Start</a> •
+  <a href="#-cloud-deployment">Cloud Deployment</a>
+</p>
+
+</div>
 
 ---
+
+An end-to-end **IoT Remote Patient Health Monitoring System** engineered for rural clinics and low-bandwidth areas where Wi-Fi or 4G may be unavailable. A battery-isolated **ESP32 + SIM800L** edge node captures **250 Hz ECG waveforms (AD8232)**, **Heart Rate & SpO₂ (MAX30102)**, and **Body Temperature (DS18B20)** on tactile button press, streams telemetry over **2G GPRS** through a **Cloudflare Worker TLS relay** to **FastAPI + PostgreSQL**, and supports **crash-safe bidirectional PDU SMS** (including Bangla/UCS-2) between physicians and patients.
 
 > [!NOTE]
-> **University Engineering Research Prototype**: This system is designed for academic demonstration, engineering evaluation, and low-cost rural telehealth research. It is not an FDA-cleared, CE-marked, or certified medical device and must not be used for emergency triage, life-critical decisions, or definitive clinical diagnosis.
+> **University Engineering Research Prototype:** Designed for academic demonstration, signal-processing evaluation, and rural telehealth prototyping. It is not an FDA-cleared or CE-marked medical device and is not intended for clinical diagnosis or emergency monitoring.
 
 ---
 
-## System Architecture
+## ⚡ Why This Project Stands Out
+
+| Subsystem | Engineering Highlight |
+| :--- | :--- |
+| **Biomedical Signal Pipeline** | True **250 Hz** FreeRTOS dual-core ECG sampling + **50/60 Hz mains notch** & zero-phase **0.5–35 Hz SOS Butterworth** filtering + physical `LO+`/`LO-` lead-off gap preservation. |
+| **Dual Login & Scoped Portals** | **Doctor / Admin Dashboard** (5-tab clinical workspace) + dedicated **Patient Portal** (PIN-authenticated, strictly JWT-scoped to the patient's own vitals, ECG, prescriptions & SMS). |
+| **2-Way Crash-Safe PDU SMS** | Full 3GPP GSM-7 & **Bangla UCS-2 multipart concatenated SMS** engine backed by ESP32 NVS persistence, lease recovery, idempotency keys, and carrier `+CDS` delivery receipts. |
+| **2G TLS Bridging Relay** | Stock SIM800L lacks modern TLS 1.3 + SNI; an included **Cloudflare Worker relay** transparently upgrades edge HTTP requests to HTTPS for cloud backends like Render. |
+| **Tactile On-Demand Capture** | Debounced **`GPIO 26`** push-button state machine keeps MAX30102 in `shutDown()` standby until pressed, captures a 30-second multi-sensor session, and confirms `HTTP 200` upload. |
+| **Egress-Safe Async Persistence** | Dual **PostgreSQL (`asyncpg`) / SQLite (`aiosqlite`)** engine with `lazy="noload"` query discipline, O(1) `rhm_<id>_<secret>` bcrypt API keys, and consolidated dashboard counters. |
+
+---
+
+## 🏗 System Architecture
 
 ```mermaid
-flowchart TD
-    subgraph Edge ["Rural Patient Node (ESP32 IoT)"]
-        Sensors["AD8232 (ECG) + MAX30102 (HR/SpO2) + DS18B20 (Temp)"]
-        ESP32["ESP32 Microcontroller (240MHz, 250Hz ADC)"]
-        LCD["20x4 I2C Character LCD (Patient Directives)"]
-        Btn["Physical Acknowledge Button"]
-        SIM800L["SIM800L 2G/GPRS Quad-Band GSM Modem"]
-
-        Sensors --> ESP32
-        Btn --> ESP32
-        ESP32 --> LCD
-        ESP32 <-->|UART AT Commands| SIM800L
+flowchart LR
+    subgraph Edge ["Portable Edge Node (Battery Isolated)"]
+        BTN["GPIO 26 Tactile Button<br/>30s Capture Trigger"]
+        SENS["AD8232 ECG (250 Hz)<br/>MAX30102 (HR/SpO₂)<br/>DS18B20 (Temp)"]
+        ESP["ESP32 DevKit V1<br/>Dual-Core FreeRTOS + NVS"]
+        SIM["SIM800L 2G Modem<br/>TP4056 + 18650 + 1000µF"]
+        BTN --> ESP
+        SENS --> ESP
+        ESP <-->|"UART AT / PDU"| SIM
     end
 
-    subgraph Network ["Cellular / Tunnel Infrastructure"]
-        GPRS["2G/GPRS Cellular Network / ngrok HTTPS Tunnel"]
-        SIM800L <-->|HTTP POST JSON Batches| GPRS
+    subgraph Relay ["Edge-to-Cloud Bridge"]
+        CF["Cloudflare Worker Relay<br/>HTTP → HTTPS TLS 1.3"]
+        SIM -->|"2G GPRS POST/GET"| CF
     end
 
-    subgraph Server ["FastAPI ASGI Platform"]
-        Gateway["Uvicorn ASGI Gateway"]
-        AuthEngine["Device Auth (SHA256 Prefix + Bcrypt)"]
-        IngestService["Batch Ingest & Idempotency Engine"]
-        DSP["0.5–40 Hz 4th-order SOS Butterworth Bandpass"]
-        RxService["Doctor Prescription Queue & LCD Pager"]
-
-        GPRS --> Gateway
-        Gateway --> AuthEngine --> IngestService
-        IngestService --> DSP
+    subgraph Backend ["FastAPI ASGI Server"]
+        API["REST API + O(1) Device Auth"]
+        DSP["SciPy 50/60Hz Notch + SOS Filter"]
+        SMS["Multipart PDU SMS State Machine"]
+        DB[("PostgreSQL 16 / SQLite")]
+        CF --> API
+        API --> DSP --> DB
+        API <--> SMS <--> DB
     end
 
-    subgraph Database ["Persistence Layer (Dual Async Engine)"]
-        DB[("PostgreSQL 16 (Neon.tech) / Local SQLite (aiosqlite)")]
-        IngestService <--> DB
-        RxService <--> DB
-    end
-
-    subgraph UI ["Doctor Clinical Dashboard (React + Vite)"]
-        Portal["Clinical Analytics & Live Telemetry Stream"]
-        ECGAnalyzer["250Hz ECG Strip Viewer (Paper Grid vs Oscilloscope)"]
-        RxConsole["Prescription Dispatcher & 20x4 LCD Simulator"]
-
-        Gateway <-->|REST API + JWT Bearer| UI
-        UI --- Portal
-        UI --- ECGAnalyzer
-        UI --- RxConsole
+    subgraph Portals ["React 18 + TypeScript Web App"]
+        DOC["Doctor / Admin Workspace<br/>Plotly ECG Paper & Dark Viewer"]
+        PAT["Patient Portal<br/>Own Vitals, ECG, Rx & SMS"]
+        API <-->|"JWT Role Isolation"| DOC
+        API <-->|"JWT Patient Scope"| PAT
     end
 ```
 
 ---
 
-## Core Innovations & Features
+## 🔌 Hardware Circuit & Pinout
 
-### 1. Dual-Database Cloud Compatibility (SQLite + PostgreSQL)
-- **Zero-Setup Local Mode**: Uses `aiosqlite` with SQLite (`health_monitor.db`) for immediate offline demonstration.
-- **Free Cloud Production Mode**: Native `asyncpg` driver support with automated connection pooling for **Neon.tech** or **Render** serverless PostgreSQL 16.
-- **Automatic Connection Normalization**: Cloud `postgres://` or `postgresql://` environment variables are automatically routed to `postgresql+asyncpg://`.
+The node uses **two isolated battery domains** tied at a common ground (`TP4056 OUT−` ↔ `ESP32 GND`) so human ECG captures stay floating away from AC mains while SIM800L 2A RF bursts never brown out the microcontroller.
 
-### 2. Biomedical ECG Acquisition & Signal Processing (AD8232)
-- **High-Precision Sampling**: Preserves raw 12-bit ADC counts sampled strictly at 250 Hz (4 ms intervals).
-- **Physical Lead-Off Detection**: Monitors AD8232 LO+ and LO- leads; samples during lead-off are flagged as disconnected gaps instead of fabricating false sinusoidal waves.
-- **Digital Filter**: 4th-order Second-Order Sections (SOS) Butterworth bandpass (0.5 Hz – 40.0 Hz) using zero-phase forward-backward filtering (`scipy.signal.sosfiltfilt`).
-- **Interactive Visualization**: Toggle between **Clinical Millimeter Paper Grid** (25 mm/s, 10 mm/mV) and **Midnight Dark Oscilloscope** modes. One-click RFC 4180 CSV export and high-resolution PNG strip charts.
+![Remote Health Monitoring Physical Circuit Diagram](docs/hardware_circuit.svg)
 
-### 3. Remote Doctor-to-Patient Prescriptions & 20x4 LCD Protocol
-- Physicians dispatch structured clinical advice (assessment, medication, dosage, frequency, instructions, follow-up).
-- The ESP32 polls for directives during routine telemetry uploads and renders text across 4 pages on a 20x4 character LCD screen.
-- A physical push button on the patient's device registers hardware acknowledgement, transmitted back to the server with a synchronized audit timestamp.
+<details>
+<summary><strong>📋 View Complete Pin-by-Pin Wiring Table &amp; Bill of Materials</strong></summary>
 
-### 4. Duplicate-Safe Ingestion & Idempotency
-- Handles unreliable 2G/GPRS signal drops with zero data loss or duplicate records.
-- Unique constraints enforce idempotency across `(device_id, batch_id)` and `(session_id, sequence_number)`.
-- Concurrent duplicate uploads are safely deduplicated with `HTTP 200` duplicate-ignored responses.
+| Component | Pin / Terminal | ESP32 / Power Connection | Notes / Passive Components |
+| :--- | :--- | :--- | :--- |
+| **AD8232 ECG** | `OUTPUT`, `LO+`, `LO-` | `GPIO 34`, `GPIO 33`, `GPIO 32` | Electrodes: `RA` (Red), `LA` (Yellow), `RL` (Green); leave `SDN` unconnected |
+| **AD8232 Power** | `3.3V`, `GND` | ESP32 `3V3`, `GND` | 3.3V only |
+| **MAX30102** | `SDA`, `SCL`, `VIN`, `GND` | `GPIO 21`, `GPIO 22`, `3V3`, `GND` | I²C address `0x57`; enters low-power `shutDown()` in Standby |
+| **DS18B20 Temp** | `DATA (DQ)`, `VDD`, `GND` | `GPIO 4`, `3V3`, `GND` | **4.7 kΩ pull-up resistor** between `GPIO 4 (DATA)` and `3V3` |
+| **Start/Stop Button** | Diagonal Pins 1 &amp; 2 | `GPIO 26`, `GND` | Internal `INPUT_PULLUP`; 50 ms debounce; straddles breadboard center trench |
+| **SIM800L UART** | `TXD`, `RXD`, `RST` | `GPIO 16 (RX2)`, `GPIO 17 (TX2)`, `GPIO 27` | **1 kΩ** series (`GPIO 17 → RXD`) + **4.7 kΩ** pull-down (`RXD → GND`) |
+| **TP4056 + 18650** | `B+`/`B−`, `OUT+`/`OUT−` | `18650 (+/−)` → `B+/B−` · `OUT+` → `SIM VCC` | **`1000 µF` electrolytic cap** across `VCC`/`GND`; tie ESP32 `GND` to `OUT−` |
+| **5V Power Bank** | USB Cable | ESP32 `USB 5V` Port | Powers ESP32 &amp; 3.3V sensors isolated from wall mains |
 
-### 5. Dual-Tiered Security & O(1) Prefix Device Authentication
-- **Physicians**: Scoped OAuth2 JWT Bearer tokens with Bcrypt password hashing.
-- **Edge Devices**: Hardware API keys in format `dev_<prefix>_<secret>`. Fast $O(1)$ database prefix indexing followed by timing-safe Bcrypt hash verification.
-- **Audit Log**: Immutable append-only `audit_events` table tracking all logins, key rotations, and suspicious telemetry attempts.
+</details>
 
----
+> [!WARNING]
+> **Biopotential Electrical Safety:** Never connect human ECG electrodes while the ESP32 is plugged into a mains-powered desktop/laptop USB port. Always disconnect USB or run via the **5V USB Power Bank** / medical USB isolator during live ECG measurements.
 
-## Technology Stack
-
-| Domain | Technology | Purpose |
-| :--- | :--- | :--- |
-| **Backend Framework** | Python 3.12+, FastAPI, Uvicorn | Asynchronous, high-throughput REST API |
-| **Persistence** | SQLAlchemy 2.0, aiosqlite, asyncpg | Dual SQLite & PostgreSQL async ORM |
-| **Signal Processing** | NumPy, SciPy, Matplotlib | Numerical filtering (SOS) and PNG strip rendering |
-| **Security & Auth** | passlib (Bcrypt), python-jose | Cryptographic hashing and JWT token issuance |
-| **Frontend Framework** | React 18, TypeScript, Vite | High-performance clinical Single Page App |
-| **Styling & Design System** | Tailwind CSS, Lucide React | Clinical Light / Midnight Dark adaptive themes |
-| **Charting Engine** | Plotly.js, react-plotly.js | Medical millimeter paper grid waveform analyzer |
-| **Data Fetching** | TanStack React Query v5 | Real-time polling, query caching, background refetch |
-| **Embedded Firmware** | C++, Arduino IDE, FreeRTOS | ESP32 hardware acquisition, SIM800L AT driver |
+> [!IMPORTANT]
+> **SIM800L Power Requirement:** Never power SIM800L from the ESP32 `3V3` or `VIN` pin. GSM transmission bursts draw up to **2.0A peak** and will cause brownout resets without a dedicated **1S Li-Ion cell (`3.7–4.2V`)** and bulk **`1000 µF` capacitor**.
 
 ---
 
-## Quick Start Guide
+## 🎯 Key Capabilities
+
+### 1. Clinical & Patient Dual Portals
+- **Doctor / Admin Workspace (`/dashboard`):** Compact 5-item navigation (**Overview**, **Patients**, **Messages**, **Devices**, **Settings**) with Swiss Clinical Light & Obsidian Dark themes, live unread SMS badge, tabular local timestamps (`MMM d, yyyy · h:mm:ss a`), and device key rotation/revocation.
+- **Interactive ECG Analyzer:** Powered by `Plotly.js` with 25 mm/s medical grid mode and midnight oscilloscope mode, toggling **Raw ADC** vs. **50/60 Hz Notch + 0.5–35 Hz Bandpass**, plus **CSV** and **PNG** export.
+- **Scoped Patient Portal (`/patient-portal`):** Patients sign in with `Patient ID` + PIN (`portal_pin_hash` bcrypt-verified) and are enforced server-side (`403 Forbidden` on admin routes or other patients' records).
+
+### 2. Reliable Edge Telemetry & Two-Way SMS
+- **Idempotent Batch Ingestion:** Deduplicates cellular retries via `(device_id, batch_id)` and `(session_id, sequence_number)`, reconstructs physical timeline gaps when batches drop, and normalizes unsynced `1970` or skewed device clocks cleanly to UTC.
+- **Prescription → SMS Bridge:** Authoring a prescription automatically formats and queues an SMS to the patient's paired SIM800L device without blocking prescription creation if prerequisites aren't set.
+- **Multipart PDU + Crash Recovery:** Handles English GSM-7 and **Bangla UCS-2** messages cleanly across power losses using ESP32 NVS chunked storage and server lease tracking (`PENDING → QUEUED → SENT_TO_MODEM → NETWORK_ACCEPTED → DELIVERED` via carrier `+CDS`).
+
+---
+
+## 🚀 Quick Start
 
 ### Prerequisites
-- **Python 3.11+ or 3.12+**
-- **Node.js 18+ or 20+**
-- (Optional) Git & Docker
+- **Python 3.11 / 3.12+** and **Node.js 18 / 20+**
+- Optional: Docker &amp; `arduino-cli` (for ESP32 flashing)
 
----
-
-### Method A: One-Click Windows Launchers (Recommended)
-Navigate to the `hardware\` directory and double-click:
-```text
-hardware\START_ALL.bat
-```
-This launcher starts the FastAPI backend on port 8000, Vite frontend on port 5173, and launches the dashboard in your default browser.
-
-Separate individual launchers are also available in `hardware\`:
-- `START_BACKEND.bat` — Starts FastAPI server with virtual environment detection.
-- `START_FRONTEND.bat` — Starts Vite dev server.
-- `START_NGROK.bat` — Opens an ngrok tunnel to port 8000 for Wokwi or real ESP32 testing.
-
----
-
-### Method B: Manual Command Line Setup
-
-#### 1. Backend Setup
+### 1. Backend (FastAPI)
 ```bash
 cd backend
+cp ../.env.example .env   # Configure SECRET_KEY, ADMIN_PASSWORD, and DATABASE_URL (SQLite default works out of the box)
 pip install -r requirements.txt
 python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
-*API live at `http://localhost:8000` (Interactive Swagger docs: `http://localhost:8000/docs`).*
+- Swagger API Docs: `http://localhost:8000/docs`
+- Health Check: `http://localhost:8000/health`
 
-#### 2. Frontend Setup
+### 2. Frontend (React + Vite)
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
-*Dashboard live at `http://localhost:5173`.*
+- Web App: `http://localhost:5173`
 
-**Default Administrator Credentials**:
-- **Username**: `admin`
-- **Password**: `admin123`
-
----
-
-### Method C: Docker Compose Setup
+### 3. Docker Compose (Full Stack + PostgreSQL)
 ```bash
 docker-compose up --build
 ```
 
+### 4. Synthetic Telemetry Simulator (No Hardware Needed)
+```bash
+cd simulator
+python simulate_esp32.py
+```
+
 ---
 
-## Running the Automated Test Suite
+## 🧪 Verification & Tests
 
-The test suite contains 45 automated tests validating authentication, device management, session ownership, duplicate ingestion, temperature disconnect sanitization, and SOS signal processing:
+The backend suite validates JWT role isolation, O(1) device key lifecycle, concurrent duplicate ingestion, ECG gap reconstruction, 50/60 Hz notch + SOS filtering, multipart PDU encoding/NVS crash recovery, UTC timestamp serialization, and zero-cascade query efficiency:
 
 ```bash
 cd backend
-python -m pytest -v
+pytest -v
+# 98 passed
 ```
 
-**Results**:
-```text
-============================== 45 passed in 30.29s ==============================
-```
-
-Frontend typecheck and production build:
 ```bash
 cd frontend
-npm run test
 npm run build
+# tsc && vite build succeeded
 ```
 
 ---
 
-## Free Cloud Deployment
+## ☁️ Cloud Deployment & Documentation
 
-For detailed instructions on deploying the backend to **Render (Free)**, the database to **Neon.tech (Free Serverless Postgres)**, and the frontend to **Vercel (Free)**, see:
-
-📖 [**DEPLOYMENT.md**](DEPLOYMENT.md)
-
-System architecture diagrams, data flow charts, and LCD paged display specifications:
-
-📖 [**ARCHITECTURE.md**](ARCHITECTURE.md)
-
-Comprehensive project audit report:
-
-📖 [**PROJECT_AUDIT.md**](PROJECT_AUDIT.md)
+| Guide | Purpose |
+| :--- | :--- |
+| [**DEPLOYMENT.md**](DEPLOYMENT.md) | Step-by-step free cloud setup (Render + PostgreSQL + Vercel) |
+| [**ARCHITECTURE.md**](ARCHITECTURE.md) | Detailed data flows, ingestion contracts, and state machines |
+| [**docs/HARDWARE_INTEGRATION.md**](docs/HARDWARE_INTEGRATION.md) | Complete electrical schematic, AT commands, and safety notes |
+| [**docs/API_DOCUMENTATION.md**](docs/API_DOCUMENTATION.md) | REST endpoints, auth headers, and payload schemas |
+| [**docs/ESP32_FIRMWARE_GUIDE.md**](docs/ESP32_FIRMWARE_GUIDE.md) | Firmware setup (`USE_WIFI_ONLY_TEST`, APN, NVS, GPIO 26 button) |
 
 ---
 
-## Repository Structure
+## 📁 Repository Structure
 
 ```text
 Remote_Health_Monitoring_Server/
-├── backend/                  # FastAPI Application
-│   ├── app/
-│   │   ├── api/v1/           # API Routers (auth, devices, ecg, ingest, patients, prescriptions)
-│   │   ├── core/             # Configuration, logging, security
-│   │   ├── database/         # Session management (SQLite / PostgreSQL dual engine)
-│   │   ├── models/           # SQLAlchemy models
-│   │   ├── schemas/          # Pydantic validation schemas
-│   │   └── services/         # Business logic & DSP signal filters
-│   ├── tests/                # 45 Pytest regression tests
-│   ├── Dockerfile            # Production container image
-│   └── requirements.txt      # Python dependencies (fastapi, asyncpg, scipy, etc.)
-├── frontend/                 # React 18 + TypeScript + Vite Dashboard
-│   ├── src/
-│   │   ├── components/       # Clinical UI components (ECGViewer, etc.)
-│   │   ├── hooks/            # useTheme (Clinical Light / Midnight Dark)
-│   │   ├── layouts/          # Responsive AppLayout with telemetry indicator
-│   │   ├── pages/            # Dashboard, Patients, ECGViewer, Prescriptions, Devices
-│   │   └── services/         # Axios API client
-│   └── package.json
-├── firmware/                 # ESP32 + SIM800L Arduino source code
-├── hardware/                 # Windows .bat startup scripts
-├── simulator/                # High-fidelity synthetic ECG & vitals data generator
-├── ARCHITECTURE.md           # System design & sequence flowcharts
-├── DEPLOYMENT.md             # Free cloud deployment guide (Render + Neon + Vercel)
-├── PROJECT_AUDIT.md          # Complete pre-deployment audit report
-├── docker-compose.yml        # Multi-container orchestration
-└── render.yaml               # Render.com infrastructure blueprint
+├── backend/                  # FastAPI async server, SQLAlchemy 2.0 models, DSP & SMS services
+│   ├── app/                  # api/v1 endpoints, core config/security, models, schemas, services
+│   ├── migrations/           # Schema migration scripts
+│   └── tests/                # 98 pytest integration, security, DSP, SMS & efficiency tests
+├── frontend/                 # React 18 + TypeScript + Vite + Tailwind + Plotly.js UI
+│   └── src/                  # Doctor workspace, Patient Portal, ECG viewer, SMS console
+├── firmware/                 # ESP32 + SIM800L FreeRTOS C++ firmware
+├── cloudflare_relay/         # Cloudflare Worker HTTP-to-HTTPS TLS bridge for SIM800L 2G
+├── simulator/                # Synthetic ECG + vitals telemetry generator
+├── docs/                     # Hardware SVG circuit, API docs, firmware & demo guides
+├── docker-compose.yml        # Local PostgreSQL + FastAPI + React orchestration
+└── render.yaml               # Render Web Service deployment blueprint
 ```
 
 ---
 
-## License
-
-This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
+<div align="center">
+  <sub>Built for low-cost rural telehealth research · Dual SQLite &amp; PostgreSQL async architecture</sub>
+</div>

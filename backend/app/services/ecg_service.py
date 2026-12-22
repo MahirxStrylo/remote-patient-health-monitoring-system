@@ -18,9 +18,10 @@ matplotlib.use("Agg")  # Non-interactive backend for headless server
 import matplotlib.pyplot as plt
 import numpy as np
 from scipy import signal as sp_signal
-from sqlalchemy import select
+from sqlalchemy import inspect as sa_inspect, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.models.ecg import ECGBatch, ECGSession
 from app.schemas.common import ensure_utc_datetime, serialize_utc_datetime
@@ -218,12 +219,13 @@ async def get_or_create_ecg_session(
 
 
 async def get_ecg_session(
-    db: AsyncSession, session_id: str
+    db: AsyncSession, session_id: str, *, include_batches: bool = False
 ) -> Optional[ECGSession]:
     """Retrieve an ECG session by its session_id string."""
-    res = await db.execute(
-        select(ECGSession).where(ECGSession.session_id == session_id)
-    )
+    stmt = select(ECGSession).where(ECGSession.session_id == session_id)
+    if include_batches:
+        stmt = stmt.options(selectinload(ECGSession.batches))
+    res = await db.execute(stmt)
     return res.scalar_one_or_none()
 
 
@@ -286,12 +288,15 @@ async def reconstruct_ecg_timeline(
     Returns:
         tuple: (raw_samples, filtered_samples, time_axis, missing_sequences, has_gaps)
     """
-    res = await db.execute(
-        select(ECGBatch)
-        .where(ECGBatch.session_id == session.id)
-        .order_by(ECGBatch.sequence_number.asc())
-    )
-    batches = list(res.scalars().all())
+    if "batches" not in sa_inspect(session).unloaded:
+        batches = sorted(list(session.batches or []), key=lambda b: b.sequence_number)
+    else:
+        res = await db.execute(
+            select(ECGBatch)
+            .where(ECGBatch.session_id == session.id)
+            .order_by(ECGBatch.sequence_number.asc())
+        )
+        batches = list(res.scalars().all())
 
     if not batches:
         return [], [], [], [], False

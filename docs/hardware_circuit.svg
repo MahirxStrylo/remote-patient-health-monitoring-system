@@ -1,0 +1,304 @@
+<svg viewBox="0 0 1240 820" width="1240" height="820" xmlns="http://www.w3.org/2000/svg" style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, sans-serif;">
+  <defs>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#94a3b8" stroke-opacity="0.16" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <!-- Clean Light Canvas Grid -->
+  <rect x="0" y="0" width="1240" height="820" rx="12" fill="#ffffff" />
+  <rect x="0" y="0" width="1240" height="820" rx="12" fill="url(#grid)" />
+
+  <!-- ==================== SHARED POWER & GROUND BUSES (LEFT) ==================== -->
+  <g>
+    <polyline points="460,165 365,165 365,585" fill="none" stroke="#dc2626" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="365" cy="165" r="4" fill="#dc2626"/>
+    <text x="356" y="156" fill="#dc2626" font-size="12" font-weight="700" text-anchor="end">3.3V Bus</text>
+
+    <polyline points="460,200 398,200 398,728" fill="none" stroke="#475569" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="398" cy="200" r="4" fill="#475569"/>
+    <text x="398" y="190" fill="#475569" font-size="12" font-weight="700" text-anchor="middle">GND Bus</text>
+  </g>
+
+  <!-- ==================== WIRES: AD8232 ECG ==================== -->
+  <g>
+    <polyline points="85,78 85,160 105,160 105,190" fill="none" stroke="#dc2626" stroke-width="2.5" stroke-linejoin="round"/>
+    <polyline points="165,78 165,190" fill="none" stroke="#ca8a04" stroke-width="2.5" stroke-linejoin="round"/>
+    <polyline points="245,78 245,160 225,160 225,190" fill="none" stroke="#16a34a" stroke-width="2.5" stroke-linejoin="round"/>
+
+    <line x1="270" y1="215" x2="365" y2="215" stroke="#dc2626" stroke-width="2.5"/>
+    <circle cx="365" cy="215" r="4.5" fill="#dc2626"/>
+    <line x1="270" y1="235" x2="398" y2="235" stroke="#475569" stroke-width="2.5"/>
+    <circle cx="398" cy="235" r="4.5" fill="#475569"/>
+
+    <line x1="270" y1="260" x2="460" y2="260" stroke="#059669" stroke-width="3"/>
+    <text x="316" y="254" fill="#059669" font-size="12" font-weight="700">AOUT</text>
+    <line x1="270" y1="298" x2="460" y2="298" stroke="#ea580c" stroke-width="3"/>
+    <text x="316" y="292" fill="#ea580c" font-size="12" font-weight="700">LO+</text>
+    <line x1="270" y1="336" x2="460" y2="336" stroke="#7c3aed" stroke-width="3"/>
+    <text x="316" y="330" fill="#7c3aed" font-size="12" font-weight="700">LO-</text>
+  </g>
+
+  <!-- ==================== WIRES: MAX30102 ==================== -->
+  <g>
+    <line x1="270" y1="415" x2="460" y2="415" stroke="#0891b2" stroke-width="3"/>
+    <text x="316" y="409" fill="#0891b2" font-size="12" font-weight="700">SDA</text>
+    <line x1="270" y1="452" x2="460" y2="452" stroke="#2563eb" stroke-width="3"/>
+    <text x="316" y="446" fill="#2563eb" font-size="12" font-weight="700">SCL</text>
+
+    <line x1="270" y1="478" x2="365" y2="478" stroke="#dc2626" stroke-width="2.5"/>
+    <circle cx="365" cy="478" r="4.5" fill="#dc2626"/>
+    <line x1="270" y1="498" x2="398" y2="498" stroke="#475569" stroke-width="2.5"/>
+    <circle cx="398" cy="498" r="4.5" fill="#475569"/>
+  </g>
+
+  <!-- ==================== WIRES: DS18B20 + 4.7k PULL-UP ==================== -->
+  <g>
+    <line x1="270" y1="548" x2="460" y2="548" stroke="#ca8a04" stroke-width="3"/>
+    <text x="410" y="541" fill="#a16207" font-size="12" font-weight="700">1-Wire</text>
+
+    <circle cx="342" cy="548" r="4.5" fill="#ca8a04"/>
+    <polyline points="342,548 342,540 335,536 349,531 335,526 349,521 342,516 365,516" fill="none" stroke="#d97706" stroke-width="2.5" stroke-linejoin="round"/>
+    <circle cx="365" cy="516" r="4.5" fill="#dc2626"/>
+    <rect x="278" y="518" width="54" height="20" rx="4" fill="#fffbeb" stroke="#d97706" stroke-width="1.2"/>
+    <text x="305" y="532" fill="#b45309" font-size="12" font-weight="700" text-anchor="middle">4.7 kΩ</text>
+
+    <line x1="270" y1="585" x2="365" y2="585" stroke="#dc2626" stroke-width="2.5"/>
+    <circle cx="365" cy="585" r="4.5" fill="#dc2626"/>
+    <line x1="270" y1="612" x2="398" y2="612" stroke="#475569" stroke-width="2.5"/>
+    <circle cx="398" cy="612" r="4.5" fill="#475569"/>
+  </g>
+
+  <!-- ==================== WIRES: TACTILE PUSH BUTTON ==================== -->
+  <g>
+    <polyline points="215,682 432,682 432,605 460,605" fill="none" stroke="#db2777" stroke-width="3" stroke-linejoin="round"/>
+    <text x="320" y="675" fill="#db2777" font-size="12" font-weight="700">Signal (Active LOW)</text>
+    <line x1="215" y1="728" x2="398" y2="728" stroke="#475569" stroke-width="2.5"/>
+    <circle cx="398" cy="728" r="4.5" fill="#475569"/>
+  </g>
+
+  <!-- ==================== WIRES: SIM800L + DIVIDER + TP4056 + BATTERY ==================== -->
+  <g>
+    <line x1="740" y1="230" x2="930" y2="230" stroke="#0d9488" stroke-width="3"/>
+    <text x="835" y="222" fill="#0d9488" font-size="12" font-weight="700" text-anchor="middle">SIM TXD → ESP RX2</text>
+
+    <!-- 1kΩ Series Resistor -->
+    <polyline points="740,295 774,295 779,286 787,304 795,286 803,304 811,286 817,295 930,295" fill="none" stroke="#2563eb" stroke-width="3" stroke-linejoin="round"/>
+    <rect x="768" y="260" width="54" height="20" rx="4" fill="#eff6ff" stroke="#2563eb" stroke-width="1.2"/>
+    <text x="795" y="274" fill="#1d4ed8" font-size="12" font-weight="700" text-anchor="middle">1 kΩ</text>
+
+    <!-- 4.7kΩ Pull-down to GND -->
+    <circle cx="852" cy="295" r="4.5" fill="#2563eb"/>
+    <polyline points="852,295 852,324 843,329 861,337 843,345 861,353 843,361 852,366 852,462" fill="none" stroke="#475569" stroke-width="2.5" stroke-linejoin="round"/>
+    <rect x="864" y="334" width="54" height="20" rx="4" fill="#f8fafc" stroke="#475569" stroke-width="1.2"/>
+    <text x="891" y="348" fill="#334155" font-size="12" font-weight="700" text-anchor="middle">4.7 kΩ</text>
+    <circle cx="852" cy="462" r="4.5" fill="#475569"/>
+
+    <!-- GPIO 27 -> RST -->
+    <polyline points="740,388 825,388 825,355 930,355" fill="none" stroke="#7c3aed" stroke-width="2.5" stroke-linejoin="round"/>
+    <text x="784" y="381" fill="#7c3aed" font-size="12" font-weight="700">RST</text>
+
+    <!-- Common Ground Rail -->
+    <polyline points="740,462 900,462" fill="none" stroke="#475569" stroke-width="3.5"/>
+    <polyline points="930,425 900,425 900,462" fill="none" stroke="#475569" stroke-width="3.5" stroke-linejoin="round"/>
+    <circle cx="900" cy="462" r="4.5" fill="#475569"/>
+    <polyline points="900,462 900,585 925,585" fill="none" stroke="#475569" stroke-width="3.5" stroke-linejoin="round"/>
+    <text x="815" y="454" fill="#334155" font-size="12" font-weight="700" text-anchor="middle">Common GND (to OUT−)</text>
+
+    <!-- TP4056 OUT+ -> SIM800L VCC -->
+    <polyline points="925,550 882,550 882,395 930,395" fill="none" stroke="#dc2626" stroke-width="4" stroke-linejoin="round"/>
+    <text x="875" y="446" fill="#dc2626" font-size="12" font-weight="700" text-anchor="end">3.7–4.2V</text>
+
+    <!-- 1000uF Cap across OUT+ & OUT- -->
+    <circle cx="882" cy="500" r="4" fill="#dc2626"/>
+    <circle cx="900" cy="542" r="4" fill="#475569"/>
+    <polyline points="882,500 864,500" fill="none" stroke="#dc2626" stroke-width="2"/>
+    <polyline points="900,542 864,542" fill="none" stroke="#475569" stroke-width="2"/>
+
+    <!-- TP4056 B+/B- -> 18650 -->
+    <line x1="1070" y1="550" x2="1105" y2="550" stroke="#dc2626" stroke-width="4"/>
+    <line x1="1070" y1="585" x2="1105" y2="585" stroke="#475569" stroke-width="4"/>
+  </g>
+
+  <!-- ==================== CENTER: ESP32 DEVKIT V1 ==================== -->
+  <g>
+    <rect x="545" y="100" width="110" height="28" rx="4" fill="#1e293b" stroke="#0f172a" stroke-width="2"/>
+    <path d="M 565,120 L 565,108 L 580,108 L 580,118 L 595,118 L 595,108 L 610,108 L 610,118 L 625,118 L 625,108 L 635,108" fill="none" stroke="#fbbf24" stroke-width="2"/>
+
+    <rect x="460" y="128" width="280" height="515" rx="14" fill="#f8fafc" stroke="#0d7a5f" stroke-width="2.5"/>
+    <text x="600" y="156" fill="#0f172a" font-size="16" font-weight="700" text-anchor="middle">ESP32 DevKit V1</text>
+    <text x="600" y="175" fill="#475569" font-size="12" text-anchor="middle">3.3V Logic · Dual-Core 240 MHz</text>
+
+    <rect x="550" y="210" width="100" height="105" rx="6" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>
+    <text x="600" y="258" fill="#1e293b" font-size="12" font-weight="700" text-anchor="middle">ESP-WROOM-32</text>
+    <text x="600" y="276" fill="#475569" font-size="12" text-anchor="middle">FreeRTOS Dual</text>
+
+    <circle cx="600" cy="356" r="8" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+    <circle cx="600" cy="356" r="3.5" fill="#2563eb"/>
+    <text x="600" y="380" fill="#1d4ed8" font-size="12" font-weight="600" text-anchor="middle">GPIO 2 Status LED</text>
+
+    <rect x="565" y="618" width="70" height="28" rx="4" fill="#e2e8f0" stroke="#64748b" stroke-width="1.5"/>
+    <text x="600" y="636" fill="#0f172a" font-size="12" font-weight="600" text-anchor="middle">USB 5V</text>
+
+    <line x1="600" y1="646" x2="600" y2="692" stroke="#334155" stroke-width="4"/>
+    <text x="612" y="674" fill="#334155" font-size="12" font-weight="600">USB Cable</text>
+    <rect x="485" y="692" width="230" height="98" rx="10" fill="#ecfdf5" stroke="#0d7a5f" stroke-width="2"/>
+    <text x="600" y="718" fill="#0d7a5f" font-size="14" font-weight="700" text-anchor="middle">5V USB Power Bank</text>
+    <text x="600" y="738" fill="#0f172a" font-size="12" text-anchor="middle">Powers ESP32 + 3.3V Sensors</text>
+    <text x="600" y="758" fill="#475569" font-size="12" text-anchor="middle">Isolated from Mains (ECG Safe)</text>
+    <text x="600" y="777" fill="#64748b" font-size="12" text-anchor="middle">Check auto-sleep in Standby</text>
+
+    <g font-size="12" font-family="monospace" font-weight="700">
+      <circle cx="460" cy="165" r="5" fill="#dc2626"/><text x="472" y="169" fill="#dc2626">3V3</text>
+      <circle cx="460" cy="200" r="5" fill="#475569"/><text x="472" y="204" fill="#475569">GND</text>
+      <circle cx="460" cy="260" r="5" fill="#059669"/><text x="472" y="264" fill="#0f172a">GPIO 34 (ADC)</text>
+      <circle cx="460" cy="298" r="5" fill="#ea580c"/><text x="472" y="302" fill="#0f172a">GPIO 33 (LO+)</text>
+      <circle cx="460" cy="336" r="5" fill="#7c3aed"/><text x="472" y="340" fill="#0f172a">GPIO 32 (LO-)</text>
+      <circle cx="460" cy="415" r="5" fill="#0891b2"/><text x="472" y="419" fill="#0f172a">GPIO 21 (SDA)</text>
+      <circle cx="460" cy="452" r="5" fill="#2563eb"/><text x="472" y="456" fill="#0f172a">GPIO 22 (SCL)</text>
+      <circle cx="460" cy="548" r="5" fill="#ca8a04"/><text x="472" y="552" fill="#0f172a">GPIO 4 (1-Wire)</text>
+      <circle cx="460" cy="605" r="5" fill="#db2777"/><text x="472" y="609" fill="#0f172a">GPIO 26 (BTN)</text>
+    </g>
+
+    <g font-size="12" font-family="monospace" font-weight="700" text-anchor="end">
+      <circle cx="740" cy="230" r="5" fill="#0d9488"/><text x="728" y="234" fill="#0f172a">GPIO 16 (RX2)</text>
+      <circle cx="740" cy="295" r="5" fill="#2563eb"/><text x="728" y="299" fill="#0f172a">GPIO 17 (TX2)</text>
+      <circle cx="740" cy="388" r="5" fill="#7c3aed"/><text x="728" y="392" fill="#0f172a">GPIO 27 (RST)</text>
+      <circle cx="740" cy="462" r="5" fill="#475569"/><text x="728" y="466" fill="#475569">GND</text>
+    </g>
+  </g>
+
+  <!-- ==================== MODULE 1: AD8232 + ELECTRODES ==================== -->
+  <g>
+    <circle cx="85" cy="56" r="24" fill="#fee2e2" stroke="#dc2626" stroke-width="2"/>
+    <text x="85" y="53" fill="#dc2626" font-size="12" font-weight="700" text-anchor="middle">RA</text>
+    <text x="85" y="68" fill="#475569" font-size="12" text-anchor="middle">Red</text>
+
+    <circle cx="165" cy="56" r="24" fill="#fef9c3" stroke="#ca8a04" stroke-width="2"/>
+    <text x="165" y="53" fill="#a16207" font-size="12" font-weight="700" text-anchor="middle">LA</text>
+    <text x="165" y="68" fill="#475569" font-size="12" text-anchor="middle">Yellow</text>
+
+    <circle cx="245" cy="56" r="24" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+    <text x="245" y="53" fill="#15803d" font-size="12" font-weight="700" text-anchor="middle">RL</text>
+    <text x="245" y="68" fill="#475569" font-size="12" text-anchor="middle">Green</text>
+
+    <rect x="40" y="190" width="230" height="168" rx="10" fill="#f0fdf4" stroke="#059669" stroke-width="2"/>
+    <text x="142" y="216" fill="#047857" font-size="14" font-weight="700" text-anchor="middle">AD8232 ECG</text>
+    <text x="142" y="234" fill="#475569" font-size="12" text-anchor="middle">Single-Lead Biopotential</text>
+    <text x="142" y="344" fill="#64748b" font-size="12" text-anchor="middle">SDN: leave unconnected</text>
+
+    <g font-size="12" font-family="monospace" font-weight="700" text-anchor="end">
+      <circle cx="270" cy="215" r="4.5" fill="#dc2626"/><text x="260" y="219" fill="#dc2626">3.3V</text>
+      <circle cx="270" cy="235" r="4.5" fill="#475569"/><text x="260" y="239" fill="#475569">GND</text>
+      <circle cx="270" cy="260" r="4.5" fill="#059669"/><text x="260" y="264" fill="#0f172a">OUTPUT</text>
+      <circle cx="270" cy="298" r="4.5" fill="#ea580c"/><text x="260" y="302" fill="#0f172a">LO+</text>
+      <circle cx="270" cy="336" r="4.5" fill="#7c3aed"/><text x="260" y="340" fill="#0f172a">LO-</text>
+    </g>
+  </g>
+
+  <!-- ==================== MODULE 2: MAX30102 ==================== -->
+  <g>
+    <rect x="40" y="388" width="230" height="122" rx="10" fill="#ecfeff" stroke="#0891b2" stroke-width="2"/>
+    <text x="134" y="416" fill="#0e7490" font-size="14" font-weight="700" text-anchor="middle">MAX30102</text>
+    <text x="134" y="434" fill="#475569" font-size="12" text-anchor="middle">HR &amp; SpO₂ (I2C 0x57)</text>
+    <rect x="82" y="452" width="104" height="34" rx="6" fill="#fee2e2" stroke="#dc2626" stroke-width="1"/>
+    <text x="134" y="473" fill="#dc2626" font-size="12" font-weight="700" text-anchor="middle">660nm / 880nm</text>
+
+    <g font-size="12" font-family="monospace" font-weight="700" text-anchor="end">
+      <circle cx="270" cy="415" r="4.5" fill="#0891b2"/><text x="260" y="419" fill="#0f172a">SDA</text>
+      <circle cx="270" cy="452" r="4.5" fill="#2563eb"/><text x="260" y="456" fill="#0f172a">SCL</text>
+      <circle cx="270" cy="478" r="4.5" fill="#dc2626"/><text x="260" y="482" fill="#dc2626">VIN</text>
+      <circle cx="270" cy="498" r="4.5" fill="#475569"/><text x="260" y="502" fill="#475569">GND</text>
+    </g>
+  </g>
+
+  <!-- ==================== MODULE 3: DS18B20 ==================== -->
+  <g>
+    <rect x="40" y="530" width="230" height="98" rx="10" fill="#fefce8" stroke="#ca8a04" stroke-width="2"/>
+    <text x="128" y="560" fill="#a16207" font-size="14" font-weight="700" text-anchor="middle">DS18B20</text>
+    <text x="128" y="578" fill="#475569" font-size="12" text-anchor="middle">1-Wire Digital Temp</text>
+    <text x="128" y="598" fill="#64748b" font-size="12" text-anchor="middle">Waterproof / TO-92</text>
+
+    <g font-size="12" font-family="monospace" font-weight="700" text-anchor="end">
+      <circle cx="270" cy="548" r="4.5" fill="#ca8a04"/><text x="260" y="552" fill="#0f172a">DQ (DATA)</text>
+      <circle cx="270" cy="585" r="4.5" fill="#dc2626"/><text x="260" y="589" fill="#dc2626">VDD</text>
+      <circle cx="270" cy="612" r="4.5" fill="#475569"/><text x="260" y="616" fill="#475569">GND</text>
+    </g>
+  </g>
+
+  <!-- ==================== MODULE 4: TACTILE PUSH BUTTON ==================== -->
+  <g>
+    <rect x="40" y="652" width="230" height="106" rx="10" fill="#fdf2f8" stroke="#db2777" stroke-width="2"/>
+    <text x="120" y="680" fill="#be185d" font-size="14" font-weight="700" text-anchor="middle">Push Button</text>
+    <text x="120" y="698" fill="#475569" font-size="12" text-anchor="middle">Start / Stop 30s</text>
+
+    <rect x="90" y="712" width="60" height="32" rx="6" fill="#ffffff" stroke="#db2777" stroke-width="1.5"/>
+    <circle cx="120" cy="728" r="8" fill="#fbcfe8" stroke="#db2777" stroke-width="1.5"/>
+
+    <g font-size="12" font-family="monospace" font-weight="700" text-anchor="end">
+      <circle cx="215" cy="682" r="4.5" fill="#db2777"/><text x="260" y="686" fill="#be185d">Pin 1</text>
+      <circle cx="215" cy="728" r="4.5" fill="#475569"/><text x="260" y="732" fill="#475569">Pin 2</text>
+    </g>
+    <text x="200" y="749" fill="#64748b" font-size="12" text-anchor="middle">Diagonal corners</text>
+  </g>
+
+  <!-- ==================== MODULE 5: SIM800L + TP4056 + 18650 ==================== -->
+  <g>
+    <path d="M 1110,178 C 1102,165 1118,165 1110,152 C 1102,139 1118,139 1110,126" fill="none" stroke="#d97706" stroke-width="3" stroke-linecap="round"/>
+    <text x="1110" y="116" fill="#b45309" font-size="12" font-weight="700" text-anchor="middle">GSM Ant</text>
+
+    <rect x="930" y="178" width="245" height="268" rx="10" fill="#fef2f2" stroke="#dc2626" stroke-width="2"/>
+    <text x="1062" y="206" fill="#b91c1c" font-size="14" font-weight="700" text-anchor="middle">SIM800L Module</text>
+    <text x="1062" y="224" fill="#475569" font-size="12" text-anchor="middle">2G GPRS + PDU SMS (Red PCB)</text>
+
+    <rect x="1032" y="246" width="118" height="72" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="1091" y="278" fill="#0f172a" font-size="12" font-weight="700" text-anchor="middle">Active 2G SIM</text>
+    <text x="1091" y="296" fill="#475569" font-size="12" text-anchor="middle">Data + SMS</text>
+
+    <circle cx="1055" cy="356" r="5" fill="#dc2626"/>
+    <text x="1068" y="360" fill="#334155" font-size="12" font-weight="600">1 blink/3s = OK</text>
+
+    <g font-size="12" font-family="monospace" font-weight="700">
+      <circle cx="930" cy="230" r="4.5" fill="#0d9488"/><text x="942" y="234" fill="#0f172a">TXD</text>
+      <circle cx="930" cy="295" r="4.5" fill="#2563eb"/><text x="942" y="299" fill="#0f172a">RXD (2.8–3.3V)</text>
+      <circle cx="930" cy="355" r="4.5" fill="#7c3aed"/><text x="942" y="359" fill="#0f172a">RST</text>
+      <circle cx="930" cy="395" r="4.5" fill="#dc2626"/><text x="942" y="399" fill="#b91c1c">VCC (3.7–4.2V)</text>
+      <circle cx="930" cy="425" r="4.5" fill="#475569"/><text x="942" y="429" fill="#475569">GND</text>
+    </g>
+
+    <rect x="760" y="492" width="104" height="58" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+    <text x="812" y="517" fill="#b45309" font-size="12" font-weight="700" text-anchor="middle">1000 µF Cap</text>
+    <text x="812" y="536" fill="#475569" font-size="12" text-anchor="middle">Across VCC &amp; GND</text>
+
+    <rect x="925" y="485" width="145" height="168" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+    <text x="998" y="508" fill="#1d4ed8" font-size="13" font-weight="700" text-anchor="middle">TP4056</text>
+    <text x="998" y="525" fill="#475569" font-size="12" text-anchor="middle">Charger + DW01A</text>
+    <text x="998" y="616" fill="#64748b" font-size="12" text-anchor="middle">USB 5V In (Charge)</text>
+    <rect x="965" y="625" width="66" height="22" rx="4" fill="#ffffff" stroke="#64748b" stroke-width="1.2"/>
+    <text x="998" y="640" fill="#0f172a" font-size="12" font-weight="600" text-anchor="middle">5V USB</text>
+    <g font-size="12" font-family="monospace" font-weight="700">
+      <circle cx="925" cy="550" r="4.5" fill="#dc2626"/><text x="935" y="554" fill="#dc2626">OUT+</text>
+      <circle cx="925" cy="585" r="4.5" fill="#475569"/><text x="935" y="589" fill="#475569">OUT−</text>
+      <circle cx="1070" cy="550" r="4.5" fill="#dc2626"/><text x="1060" y="554" fill="#dc2626" text-anchor="end">B+</text>
+      <circle cx="1070" cy="585" r="4.5" fill="#475569"/><text x="1060" y="589" fill="#475569" text-anchor="end">B−</text>
+    </g>
+
+    <rect x="1105" y="485" width="115" height="168" rx="10" fill="#fef2f2" stroke="#dc2626" stroke-width="2"/>
+    <text x="1162" y="514" fill="#b91c1c" font-size="13" font-weight="700" text-anchor="middle">18650</text>
+    <text x="1162" y="532" fill="#0f172a" font-size="12" font-weight="600" text-anchor="middle">Li-Ion Cell</text>
+    <text x="1162" y="616" fill="#475569" font-size="12" text-anchor="middle">3.7–4.2V</text>
+    <text x="1162" y="635" fill="#475569" font-size="12" text-anchor="middle">(≥ 2A Peak)</text>
+    <circle cx="1105" cy="550" r="4.5" fill="#dc2626"/><text x="1116" y="554" fill="#dc2626" font-size="12" font-weight="700">+</text>
+    <circle cx="1105" cy="585" r="4.5" fill="#475569"/><text x="1116" y="589" fill="#475569" font-size="12" font-weight="700">−</text>
+  </g>
+
+  <!-- ==================== SAFETY & HARDWARE WARNING BANNER ==================== -->
+  <g transform="translate(765, 675)">
+    <rect x="0" y="0" width="455" height="115" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+    <text x="16" y="26" fill="#b45309" font-size="13" font-weight="700">CRITICAL HARDWARE &amp; SAFETY RULES</text>
+    <text x="16" y="48" fill="#0f172a" font-size="12">1. NEVER power SIM800L from ESP32 3V3/VIN (2A burst browns out).</text>
+    <text x="16" y="68" fill="#0f172a" font-size="12">2. Tie ESP32 GND &amp; SIM800L GND to TP4056 OUT− (not B−).</text>
+    <text x="16" y="88" fill="#0f172a" font-size="12">3. Power ESP32 via isolated USB Power Bank during human ECG tests.</text>
+    <text x="16" y="106" fill="#475569" font-size="12">4. Keep 4.7 kΩ pull-up on DS18B20 and 1kΩ/4.7kΩ divider on SIM RXD.</text>
+  </g>
+</svg>

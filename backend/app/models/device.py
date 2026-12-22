@@ -65,22 +65,22 @@ class Device(TimestampMixin, Base):
     last_batch_id: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
     firmware_version: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
 
-    # Relationships
+    # Relationships (noload by default; load explicitly where needed)
     patient: Mapped[Optional["Patient"]] = relationship(
         "Patient",
         back_populates="devices",
-        lazy="selectin",
+        lazy="noload",
     )
     uploads: Mapped[List["DeviceUpload"]] = relationship(
         "DeviceUpload",
         back_populates="device",
         cascade="all, delete-orphan",
-        lazy="selectin",
+        lazy="noload",
     )
     prescriptions: Mapped[List["Prescription"]] = relationship(
         "Prescription",
         back_populates="device",
-        lazy="selectin",
+        lazy="noload",
     )
     messages: Mapped[List["PatientMessage"]] = relationship(
         "PatientMessage",

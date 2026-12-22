@@ -39,7 +39,7 @@ export default function ECGSessionStrip({
     queryKey: ['ecg-inline-samples', activeId, filterMode],
     queryFn: () => api.getECGSamples(activeId, filterMode === 'filtered' ? 'bandpass' : 'none'),
     enabled: !!activeId,
-    refetchInterval: activeSession?.status === 'Recording' ? 10_000 : false,
+    refetchInterval: activeSession?.status === 'Recording' ? 15_000 : false,
   });
 
   const displayedSamples = useMemo(() => {

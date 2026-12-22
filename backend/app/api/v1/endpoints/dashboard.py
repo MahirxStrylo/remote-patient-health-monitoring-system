@@ -36,52 +36,50 @@ async def get_dashboard_statistics(
     active_cutoff = now - timedelta(minutes=10)
     cutoff_24h = now - timedelta(hours=24)
 
-    # 1. Total non-archived patients
-    patient_count_res = await db.execute(
-        select(func.count()).select_from(Patient).where(Patient.is_archived.is_(False))
-    )
-    total_patients: int = patient_count_res.scalar_one()
-
-    # 2. Total registered devices
-    device_count_res = await db.execute(select(func.count()).select_from(Device))
-    total_devices: int = device_count_res.scalar_one()
-
-    # 3. Devices reporting within last 10 minutes
-    active_devices_res = await db.execute(
+    # Combine all aggregate counters into a single SQL round-trip
+    counts_stmt = select(
+        select(func.count())
+        .select_from(Patient)
+        .where(Patient.is_archived.is_(False))
+        .scalar_subquery()
+        .label("total_patients"),
+        select(func.count())
+        .select_from(Device)
+        .scalar_subquery()
+        .label("total_devices"),
         select(func.count())
         .select_from(Device)
         .where(Device.last_seen >= active_cutoff)
-    )
-    active_devices: int = active_devices_res.scalar_one()
-
-    # 4. Total uploads in the last 24 hours
-    uploads_24h_res = await db.execute(
+        .scalar_subquery()
+        .label("active_devices"),
         select(func.count())
         .select_from(DeviceUpload)
         .where(DeviceUpload.received_at >= cutoff_24h)
-    )
-    latest_uploads_count: int = uploads_24h_res.scalar_one()
-
-    # 5. ECG recordings captured in last 24 hours
-    ecg_24h_res = await db.execute(
+        .scalar_subquery()
+        .label("latest_uploads_count"),
         select(func.count())
         .select_from(ECGRecording)
         .where(ECGRecording.started_at >= cutoff_24h)
-    )
-    recent_ecg_count: int = ecg_24h_res.scalar_one()
-
-    # 6. Ingestion errors in last 24 hours
-    errors_res = await db.execute(
+        .scalar_subquery()
+        .label("recent_ecg_count"),
         select(func.count())
         .select_from(AuditEvent)
         .where(
             AuditEvent.event_type.in_(["ingest_error", "auth_failed"]),
             AuditEvent.created_at >= cutoff_24h,
         )
+        .scalar_subquery()
+        .label("ingestion_errors"),
     )
-    ingestion_errors: int = errors_res.scalar_one()
+    counts_row = (await db.execute(counts_stmt)).one()
+    total_patients = int(counts_row.total_patients or 0)
+    total_devices = int(counts_row.total_devices or 0)
+    active_devices = int(counts_row.active_devices or 0)
+    latest_uploads_count = int(counts_row.latest_uploads_count or 0)
+    recent_ecg_count = int(counts_row.recent_ecg_count or 0)
+    ingestion_errors = int(counts_row.ingestion_errors or 0)
 
-    # 7. Recent 20 audit events
+    # Recent 20 audit events
     events_res = await db.execute(
         select(AuditEvent).order_by(AuditEvent.created_at.desc()).limit(20)
     )

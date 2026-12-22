@@ -31,7 +31,7 @@ export default function AppLayout() {
   const { data: health, isSuccess: isBackendOnline } = useQuery({
     queryKey: ['system-health-pill'],
     queryFn: () => api.getHealth(),
-    refetchInterval: 15_000,
+    refetchInterval: 60_000,
   });
 
   // Periodic unread incoming SMS poll for Messages badge (admin only)
@@ -39,7 +39,7 @@ export default function AppLayout() {
     queryKey: ['unread-messages-count'],
     queryFn: () => api.getUnreadMessagesCount(),
     enabled: role === 'admin',
-    refetchInterval: 10_000,
+    refetchInterval: 30_000,
   });
 
   const unreadSmsCount = unreadData?.unread_count ?? 0;

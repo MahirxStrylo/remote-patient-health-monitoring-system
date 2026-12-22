@@ -38,12 +38,15 @@ async def get_system_settings(
     _: DoctorUser = Depends(get_current_active_doctor),
 ) -> AppSettings:
     """Return runtime server configuration, database statistics, and limits."""
-    # Count total core records
-    np = (await db.execute(select(func.count()).select_from(Patient))).scalar_one()
-    nd = (await db.execute(select(func.count()).select_from(Device))).scalar_one()
-    ne = (await db.execute(select(func.count()).select_from(ECGRecording))).scalar_one()
-    nv = (await db.execute(select(func.count()).select_from(VitalReading))).scalar_one()
-    total_records = np + nd + ne + nv
+    # Count total core records in a single SQL round-trip
+    counts_stmt = select(
+        select(func.count()).select_from(Patient).scalar_subquery().label("np"),
+        select(func.count()).select_from(Device).scalar_subquery().label("nd"),
+        select(func.count()).select_from(ECGRecording).scalar_subquery().label("ne"),
+        select(func.count()).select_from(VitalReading).scalar_subquery().label("nv"),
+    )
+    row = (await db.execute(counts_stmt)).one()
+    total_records = int(row.np or 0) + int(row.nd or 0) + int(row.ne or 0) + int(row.nv or 0)
 
     # Obfuscate sensitive credentials from database URI
     safe_db_url = settings.DATABASE_URL

@@ -47,7 +47,7 @@ export default function RecordingsPage() {
   const { data, isLoading } = useQuery({
     queryKey: ['ecg-sessions', statusFilter],
     queryFn: () => api.getECGSessions({ status: statusFilter || undefined, size: 100 }),
-    refetchInterval: 10000,
+    refetchInterval: 30_000,
   });
 
   const sessions = data?.items ?? [];

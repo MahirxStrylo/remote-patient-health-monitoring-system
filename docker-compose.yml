@@ -24,9 +24,9 @@ services:
       - "8000:8000"
     environment:
       - DATABASE_URL=postgresql+asyncpg://health_user:health_password@postgres:5432/health_monitor
-      - SECRET_KEY=super-secret-development-key-change-in-production
-      - ADMIN_USERNAME=admin
-      - ADMIN_PASSWORD=admin
+      - SECRET_KEY=${SECRET_KEY:-local-dev-only-insecure-secret-change-in-production}
+      - ADMIN_USERNAME=${ADMIN_USERNAME:-admin}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-dev-admin-insecure-local-only}
       - CORS_ORIGINS=["http://localhost:5173","http://localhost:3000"]
     depends_on:
       - postgres

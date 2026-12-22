@@ -69,20 +69,20 @@ class Prescription(Base):
         DateTime(timezone=True), nullable=True
     )
 
-    # Relationships
+    # Relationships (noload by default; load explicitly where needed)
     patient: Mapped["Patient"] = relationship(
         "Patient",
         back_populates="prescriptions",
-        lazy="selectin",
+        lazy="noload",
     )
     device: Mapped[Optional["Device"]] = relationship(
         "Device",
         back_populates="prescriptions",
-        lazy="selectin",
+        lazy="noload",
     )
     doctor: Mapped[Optional["DoctorUser"]] = relationship(
         "DoctorUser",
-        lazy="selectin",
+        lazy="noload",
     )
 
     def __repr__(self) -> str:

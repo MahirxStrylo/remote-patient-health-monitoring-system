@@ -177,33 +177,33 @@ class PatientMessage(TimestampMixin, Base):
         DateTime(timezone=True), nullable=True
     )
 
-    # Relationships
+    # Relationships (noload by default; load explicitly with selectinload where needed)
     patient: Mapped["Patient"] = relationship(
         "Patient",
         back_populates="messages",
-        lazy="selectin",
+        lazy="noload",
     )
     device: Mapped[Optional["Device"]] = relationship(
         "Device",
         back_populates="messages",
-        lazy="selectin",
+        lazy="noload",
     )
     doctor: Mapped[Optional["DoctorUser"]] = relationship(
         "DoctorUser",
         foreign_keys=[doctor_id],
-        lazy="selectin",
+        lazy="noload",
     )
     reviewed_by_doctor: Mapped[Optional["DoctorUser"]] = relationship(
         "DoctorUser",
         foreign_keys=[reviewed_by_doctor_id],
-        lazy="selectin",
+        lazy="noload",
     )
     segments: Mapped[List["MessageSegment"]] = relationship(
         "MessageSegment",
         back_populates="message",
         cascade="all, delete-orphan",
         order_by="MessageSegment.segment_index",
-        lazy="selectin",
+        lazy="noload",
     )
 
     def __repr__(self) -> str:

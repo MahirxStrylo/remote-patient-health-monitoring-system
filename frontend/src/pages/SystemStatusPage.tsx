@@ -9,13 +9,13 @@ export default function SystemStatusPage({ embedded = false }: { embedded?: bool
   const { data: health, refetch: refetchHealth, isFetching } = useQuery({
     queryKey: ['system-health'],
     queryFn: api.getHealth,
-    refetchInterval: 15000,
+    refetchInterval: 60_000,
   });
 
   const { data: stats, isLoading: statsLoading } = useQuery({
     queryKey: ['dashboard-stats-system'],
     queryFn: api.getDashboardStats,
-    refetchInterval: 15000,
+    refetchInterval: 45_000,
   });
 
   const { data: settings } = useQuery({

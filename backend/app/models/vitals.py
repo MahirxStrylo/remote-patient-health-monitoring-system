@@ -61,11 +61,11 @@ class VitalReading(Base):
     patient: Mapped["Patient"] = relationship(
         "Patient",
         back_populates="vital_readings",
-        lazy="selectin",
+        lazy="noload",
     )
     device: Mapped["Device"] = relationship(
         "Device",
-        lazy="selectin",
+        lazy="noload",
     )
 
     def __repr__(self) -> str:
@@ -117,7 +117,7 @@ class DeviceUpload(Base):
     device: Mapped["Device"] = relationship(
         "Device",
         back_populates="uploads",
-        lazy="selectin",
+        lazy="noload",
     )
 
     def __repr__(self) -> str:

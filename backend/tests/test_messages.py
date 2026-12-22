@@ -1468,6 +1468,7 @@ async def test_resume_protects_modem_submitting_and_preserves_lease_for_delivery
     assert tok_que_rec.startswith("lease_rec_")
 
     db_session.expire_all()
+    await db_session.refresh(device)
     db_sub = (
         await db_session.execute(
             select(PatientMessage).where(PatientMessage.message_uid == uid_sub)
@@ -1578,6 +1579,7 @@ async def test_expired_initial_acknowledge_replay_recovers_fresh_lease(
 
     # Also verify replay WITH active tok1 when expired refreshes lease cleanly
     db_session.expire_all()
+    await db_session.refresh(device)
     db_row2 = (
         await db_session.execute(select(PatientMessage).where(PatientMessage.message_uid == uid))
     ).scalar_one()

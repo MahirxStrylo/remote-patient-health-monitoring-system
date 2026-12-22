@@ -7,8 +7,9 @@ import './index.css'
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 30_000,
-      retry: 2,
+      staleTime: 60_000,
+      refetchOnWindowFocus: false,
+      retry: 1,
     },
   },
 })

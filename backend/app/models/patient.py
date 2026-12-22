@@ -56,36 +56,37 @@ class Patient(TimestampMixin, Base):
     portal_pin_hash: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     is_archived: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
-    # Relationships
+    # Relationships (noload by default; load explicitly with selectinload where needed
+    # to prevent cascading egress spikes across vitals and ECG waveform blobs)
     devices: Mapped[List["Device"]] = relationship(
         "Device",
         back_populates="patient",
         cascade="all, delete-orphan",
-        lazy="selectin",
+        lazy="noload",
     )
     vital_readings: Mapped[List["VitalReading"]] = relationship(
         "VitalReading",
         back_populates="patient",
         cascade="all, delete-orphan",
-        lazy="selectin",
+        lazy="noload",
     )
     ecg_sessions: Mapped[List["ECGSession"]] = relationship(
         "ECGSession",
         back_populates="patient",
         cascade="all, delete-orphan",
-        lazy="selectin",
+        lazy="noload",
     )
     doctor_notes: Mapped[List["DoctorNote"]] = relationship(
         "DoctorNote",
         back_populates="patient",
         cascade="all, delete-orphan",
-        lazy="selectin",
+        lazy="noload",
     )
     prescriptions: Mapped[List["Prescription"]] = relationship(
         "Prescription",
         back_populates="patient",
         cascade="all, delete-orphan",
-        lazy="selectin",
+        lazy="noload",
     )
     messages: Mapped[List["PatientMessage"]] = relationship(
         "PatientMessage",

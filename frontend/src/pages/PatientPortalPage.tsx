@@ -26,35 +26,35 @@ export default function PatientPortalPage() {
     queryKey: ['portal-profile', patientCode],
     queryFn: () => api.getPatient(patientCode),
     enabled: !!patientCode,
-    refetchInterval: 15_000,
+    refetchInterval: 30_000,
   });
 
   const { data: vitals = [], refetch: refetchVitals } = useQuery({
     queryKey: ['portal-vitals', patientCode],
     queryFn: () => api.getPatientVitals(patientCode, 100),
     enabled: !!patientCode,
-    refetchInterval: 15_000,
+    refetchInterval: 30_000,
   });
 
   const { data: ecgSessions = [], refetch: refetchEcg } = useQuery({
     queryKey: ['portal-ecg', patientCode],
     queryFn: () => api.getPatientECGRecordings(patientCode),
     enabled: !!patientCode,
-    refetchInterval: 15_000,
+    refetchInterval: 30_000,
   });
 
   const { data: prescriptions = [], refetch: refetchRx } = useQuery({
     queryKey: ['portal-prescriptions', patientCode],
     queryFn: () => api.getPatientPrescriptions(patientCode),
     enabled: !!patientCode,
-    refetchInterval: 30_000,
+    refetchInterval: 60_000,
   });
 
   const { data: messagesData, refetch: refetchMsgs } = useQuery({
     queryKey: ['portal-messages', patientCode],
     queryFn: () => api.getPatientMessages(patientCode, { order: 'desc', size: 100 }),
     enabled: !!patientCode,
-    refetchInterval: 20_000,
+    refetchInterval: 30_000,
   });
 
   const handleRefreshAll = () => {

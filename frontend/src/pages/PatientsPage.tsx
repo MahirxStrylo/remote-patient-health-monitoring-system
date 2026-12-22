@@ -319,8 +319,8 @@ export default function PatientsPage() {
   const { data, isLoading, error } = useQuery({
     queryKey: ['patients', search, showArchived],
     queryFn: () => api.getPatients({ search: search || undefined, archived: showArchived || undefined }),
-    refetchInterval: 15_000,
-    staleTime: 5_000,
+    refetchInterval: 45_000,
+    staleTime: 15_000,
   });
 
   return (

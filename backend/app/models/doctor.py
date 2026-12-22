@@ -37,7 +37,7 @@ class DoctorUser(TimestampMixin, Base):
         "DoctorNote",
         back_populates="doctor",
         cascade="all, delete-orphan",
-        lazy="selectin",
+        lazy="noload",
     )
 
     def __repr__(self) -> str:

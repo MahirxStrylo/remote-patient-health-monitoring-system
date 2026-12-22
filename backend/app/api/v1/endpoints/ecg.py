@@ -103,7 +103,7 @@ async def mark_session_completed(
     _: DoctorUser = Depends(get_current_active_doctor),
 ) -> ECGSessionPublic:
     """Mark an ongoing ECG session as finished and check for missing batches."""
-    session = await get_ecg_session(db, session_id)
+    session = await get_ecg_session(db, session_id, include_batches=True)
     if not session:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -130,7 +130,7 @@ async def get_session_samples(
     - Zero-phase digital bandpass-filtered samples (0.5 - 40 Hz) are provided alongside raw ADC counts.
     - Raw ADC samples are strictly preserved.
     """
-    session = await get_ecg_session(db, session_id)
+    session = await get_ecg_session(db, session_id, include_batches=True)
     if not session:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -225,7 +225,7 @@ async def export_recording_csv(
     principal: AuthPrincipal = Depends(get_current_principal),
 ) -> Response:
     """Export reconstructed ECG recording to an RFC 4180 CSV file with raw and filtered tracks."""
-    session = await get_ecg_session(db, session_id)
+    session = await get_ecg_session(db, session_id, include_batches=True)
     if not session:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -251,7 +251,7 @@ async def export_recording_png(
     principal: AuthPrincipal = Depends(get_current_principal),
 ) -> Response:
     """Generate and return a rendered PNG image of the ECG waveform strip."""
-    session = await get_ecg_session(db, session_id)
+    session = await get_ecg_session(db, session_id, include_batches=True)
     if not session:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

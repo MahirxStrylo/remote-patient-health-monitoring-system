@@ -430,7 +430,7 @@ export default function PatientCommunicationPage() {
   } = useQuery({
     queryKey: ['conversations', search],
     queryFn: () => api.getConversations({ search: search || undefined }),
-    refetchInterval: 8000,
+    refetchInterval: 20_000,
   });
 
   // Auto-select initial patient from URL or first conversation item
@@ -463,7 +463,7 @@ export default function PatientCommunicationPage() {
     queryKey: ['patient-messages', selectedPatientCode],
     queryFn: () => api.getPatientMessages(selectedPatientCode!, { order: 'asc', size: 200 }),
     enabled: !!selectedPatientCode,
-    refetchInterval: 5000,
+    refetchInterval: 15_000,
   });
 
   const filteredMessages = useMemo(() => {

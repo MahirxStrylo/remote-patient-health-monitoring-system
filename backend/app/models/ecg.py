@@ -81,22 +81,22 @@ class ECGSession(TimestampMixin, Base):
     ai_confidence: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
-    # Relationships
+    # Relationships (noload by default; batches contain large waveform blobs)
     patient: Mapped["Patient"] = relationship(
         "Patient",
         back_populates="ecg_sessions",
-        lazy="selectin",
+        lazy="noload",
     )
     device: Mapped["Device"] = relationship(
         "Device",
-        lazy="selectin",
+        lazy="noload",
     )
     batches: Mapped[List["ECGBatch"]] = relationship(
         "ECGBatch",
         back_populates="session",
         cascade="all, delete-orphan",
         order_by="ECGBatch.sequence_number.asc()",
-        lazy="selectin",
+        lazy="noload",
     )
 
     # Backwards compatibility properties matching earlier single-batch recordings
@@ -177,7 +177,7 @@ class ECGBatch(Base):
     session: Mapped["ECGSession"] = relationship(
         "ECGSession",
         back_populates="batches",
-        lazy="selectin",
+        lazy="noload",
     )
 
     # Backwards compatibility property

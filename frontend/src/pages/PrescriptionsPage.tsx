@@ -622,7 +622,7 @@ export default function PrescriptionsPage() {
       status: statusFilter === 'All' ? undefined : statusFilter,
       size: 100,
     }),
-    refetchInterval: 6000,
+    refetchInterval: 30_000,
   });
 
   const prescriptions = data?.items ?? [];

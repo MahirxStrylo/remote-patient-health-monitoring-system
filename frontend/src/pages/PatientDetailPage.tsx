@@ -153,14 +153,14 @@ export default function PatientDetailPage() {
     queryKey: ['patient-vitals', patientId],
     queryFn: () => api.getPatientVitals(patientId!, 100),
     enabled: !!patientId,
-    refetchInterval: 15_000,
+    refetchInterval: 30_000,
   });
 
   const { data: ecgList = [] } = useQuery({
     queryKey: ['patient-ecg', patientId],
     queryFn: () => api.getPatientECGRecordings(patientId!),
     enabled: !!patientId,
-    refetchInterval: 15_000,
+    refetchInterval: 30_000,
   });
 
   const { data: notes, refetch: refetchNotes } = useQuery({
@@ -173,14 +173,14 @@ export default function PatientDetailPage() {
     queryKey: ['patient-prescriptions', patientId],
     queryFn: () => api.getPatientPrescriptions(patientId!),
     enabled: !!patientId,
-    refetchInterval: 10_000,
+    refetchInterval: 30_000,
   });
 
   const { data: smsHistory } = useQuery({
     queryKey: ['patient-messages', patientId],
     queryFn: () => api.getPatientMessages(patientId!, { order: 'desc', size: 50 }),
     enabled: !!patientId,
-    refetchInterval: 8_000,
+    refetchInterval: 20_000,
   });
 
   const sendSmsMutation = useMutation({

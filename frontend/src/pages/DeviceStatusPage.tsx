@@ -9,7 +9,7 @@ export default function DeviceStatusPage({ embedded = false }: { embedded?: bool
   const { data: devices, isLoading, refetch, isFetching } = useQuery({
     queryKey: ['devices-status'],
     queryFn: api.getDevices,
-    refetchInterval: 15000,
+    refetchInterval: 45_000,
   });
 
   const allDevices = devices ?? [];

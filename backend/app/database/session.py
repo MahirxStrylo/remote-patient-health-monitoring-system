@@ -31,9 +31,11 @@ if _is_sqlite:
     _engine_kwargs["connect_args"] = {"check_same_thread": False}
 else:
     # Cloud PostgreSQL (Neon, Render, Supabase) connection pooling
+    # Keep pool compact to minimize idle connection overhead on free-tier Postgres
     _engine_kwargs["pool_pre_ping"] = True
-    _engine_kwargs["pool_size"] = 10
-    _engine_kwargs["max_overflow"] = 20
+    _engine_kwargs["pool_size"] = 5
+    _engine_kwargs["max_overflow"] = 5
+    _engine_kwargs["pool_recycle"] = 300
 
 async_engine = create_async_engine(
     settings.DATABASE_URL,

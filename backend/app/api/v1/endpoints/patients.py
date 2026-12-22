@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.database.session import get_db
 from app.models.audit import DoctorNote
@@ -294,6 +295,7 @@ async def list_patient_notes(
 
     result = await db.execute(
         select(DoctorNote)
+        .options(selectinload(DoctorNote.doctor))
         .where(DoctorNote.patient_id == patient.id)
         .order_by(DoctorNote.created_at.desc())
     )

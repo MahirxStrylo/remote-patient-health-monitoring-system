@@ -20,8 +20,10 @@ services:
         value: "480"
       - key: ADMIN_USERNAME
         value: "admin"
+      # Production admin password generated securely by Render on initial deployment.
+      # May also be configured manually as a secret environment variable (sync: false).
       - key: ADMIN_PASSWORD
-        value: "admin1029"
+        generateValue: true
       # Neon.tech or Render free Postgres connection string
       - key: DATABASE_URL
         sync: false

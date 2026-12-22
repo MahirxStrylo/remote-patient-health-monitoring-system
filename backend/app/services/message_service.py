@@ -2669,7 +2669,11 @@ async def get_conversations_summary(
     Build patient communication directory combining patient identity, registered phone,
     assigned SIM800L device, unread incoming counts, and latest message preview.
     """
-    p_query = select(Patient).where(Patient.is_archived.is_(False))
+    p_query = (
+        select(Patient)
+        .options(selectinload(Patient.devices))
+        .where(Patient.is_archived.is_(False))
+    )
     if search:
         pattern = f"%{search.strip()}%"
         p_query = p_query.where(

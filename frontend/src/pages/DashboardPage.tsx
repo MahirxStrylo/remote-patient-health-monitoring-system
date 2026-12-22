@@ -11,19 +11,19 @@ export default function DashboardPage() {
   const { data: stats, isLoading: statsLoading, error: statsError } = useQuery({
     queryKey: ['dashboard-stats'],
     queryFn: () => api.getDashboardStats(),
-    refetchInterval: 15_000,
+    refetchInterval: 45_000,
   });
 
   const { data: patientsData } = useQuery({
     queryKey: ['dashboard-patients'],
     queryFn: () => api.getPatients({ size: 5 }),
-    refetchInterval: 30_000,
+    refetchInterval: 60_000,
   });
 
   const { data: prescriptionsData } = useQuery({
     queryKey: ['dashboard-prescriptions'],
     queryFn: () => api.getPrescriptions({ size: 5 }),
-    refetchInterval: 15_000,
+    refetchInterval: 45_000,
   });
 
   if (statsLoading) {
